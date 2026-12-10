@@ -58,7 +58,9 @@ Choose your language and press **Play**. The installed game can run offline. Sav
 
 ### Updating
 
-Close the game and old launcher. Open the new EXE, click **Use existing installation…** and select the folder containing the installed launcher. It reuses your verified disc files and preserves saves, bindings and graphics preferences. **Check for Updates…** opens GitHub Releases in this unsigned preview.
+From version 0.1.4 the standalone launcher updates itself. It checks once a day, or when you click **Build & updates → Check for Updates…**, shows the release notes, and downloads and installs the new launcher after verifying it against the project’s update key. Then click **Update Game**. Your verified disc files, saves, bindings and graphics preferences are kept. Clear **Check automatically** to turn the daily check off.
+
+From 0.1.3 or older, update by hand once: close the game and old launcher, open the new EXE, click **Use existing installation…** and select the folder containing the installed launcher. Under RecompLauncher or Quiver, that launcher brings the updates.
 
 ## Saves and removal
 
@@ -134,7 +136,7 @@ From a tagged source archive or a clean checkout, run the following in the folde
 python release/package.py --fetch-windows-tools
 ```
 
-The packager verifies the pinned tool downloads and writes the launcher and `SHA256SUMS` under `dist/`. Use the official Windows x64 CPython 3.14.8 distribution for reproducible release builds and the tests. Open the resulting EXE and supply your own European disc image to build the game.
+The packager verifies the pinned tool downloads and writes the launcher and `SHA256SUMS` under `dist/`. That launcher opens GitHub Releases for updates. Releases from 0.1.4 are built with the project’s public update key, which enables the in-launcher updater; to reproduce a release EXE byte for byte, add `--public-key VONTJVE/3V0my0qmgxLHhEyWobezfomb6TEiucjE53c=`. Use the official Windows x64 CPython 3.14.8 distribution for reproducible release builds and the tests. Open the resulting EXE and supply your own European disc image to build the game.
 
 The default launcher uses the project's crystal artwork. To build a launcher with your own artwork, install Pillow 12.0.0 on the build machine and pass `--launcher-art <folder>` to the packager. Supply a square `icon.png` (256 px or larger), a 16:9 `backdrop.jpg`, and a transparent `title-logo.png`. The packager embeds them in the EXE.
 
