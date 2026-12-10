@@ -115,6 +115,7 @@ bool edit_page(GraphicsMenu& menu, bool& applied, uint16_t pressed, uint16_t rep
         case GraphicsRow::Peak: draft.peak_nits = cycle(draft.peak_nits, peak_levels, step); break;
         case GraphicsRow::Difficulty: menu.difficulty = cycle(menu.difficulty, std::array{0, 1, 2}, step); break;
         case GraphicsRow::CameraSpeed: draft.camera_speed = cycle(draft.camera_speed, camera_speeds, step); break;
+        case GraphicsRow::Prompts: menu.prompts = cycle(menu.prompts, std::array{0, 1, 3, 2, 4}, step); break;   // Auto, Keyboard, Xbox, PlayStation, Original
         case GraphicsRow::Controls: break;
         }
         applied = false;
@@ -124,6 +125,7 @@ bool edit_page(GraphicsMenu& menu, bool& applied, uint16_t pressed, uint16_t rep
     } else if ((pressed & accept) && status.result != GraphicsResult::Applying) {
         video_apply_graphics(menu.draft);
         if (menu.host && menu.difficulty != campaign_difficulty()) choose_campaign_difficulty(menu.difficulty);
+        if (menu.host) video_set_prompt_style(menu.prompts);
         applied = true;
         menu.result = GraphicsResult::Applying;
     }
@@ -132,9 +134,9 @@ bool edit_page(GraphicsMenu& menu, bool& applied, uint16_t pressed, uint16_t rep
 
 void trace_page(const char* name, const GraphicsMenu& menu) {
     if (std::getenv("WIIKIT_GRAPHICS_TRACE"))
-        rt_log("%s: page=%d language=%d row=%d height=%d samples=%d rate=%d result=%d wide=%d vsync=%d fps=%d tab=%d difficulty=%d",
+        rt_log("%s: page=%d language=%d row=%d height=%d samples=%d rate=%d result=%d wide=%d vsync=%d fps=%d tab=%d difficulty=%d prompts=%d",
                name, int(menu.page), menu.language, menu.row, menu.draft.height, menu.draft.samples, menu.draft.rate, int(menu.result),
-               menu.draft.widescreen, menu.draft.vsync, menu.draft.show_fps, menu.tab, menu.difficulty);
+               menu.draft.widescreen, menu.draft.vsync, menu.draft.show_fps, menu.tab, menu.difficulty, menu.prompts);
 }
 
 bool open_host_page() {
@@ -149,6 +151,7 @@ bool open_host_page() {
     host_menu.draft = status.active;
     host_menu.host = true;
     host_menu.difficulty = campaign_difficulty();
+    host_menu.prompts = video_prompt_style();
     host_applied = false;
     host_shown = true;
     trace_page("settings-page", host_menu);

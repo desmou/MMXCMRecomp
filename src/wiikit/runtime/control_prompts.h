@@ -10,8 +10,9 @@ enum Action {
     A, B, X, Y, L, R, Z, Start, Up, Down, Left, Right,
     StickUp, StickDown, StickLeft, StickRight, CUp, CDown, CLeft, CRight, Count
 };
-enum class Style { Auto, Keyboard, PlayStation, Xbox };
-inline constexpr const char* style_names[] = {"Auto", "Keyboard", "PlayStation", "Xbox"};
+// Original leaves the game's own button pictures alone; text prompts then follow the last device, as in Auto.
+enum class Style { Auto, Keyboard, PlayStation, Xbox, Original };
+inline constexpr const char* style_names[] = {"Auto", "Keyboard", "PlayStation", "Xbox", "Original"};
 using Labels = std::array<std::string, Count>;
 struct PromptRect {
     int x, y, w, h;

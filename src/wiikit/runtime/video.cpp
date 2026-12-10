@@ -196,6 +196,7 @@ struct Tex {
     bool white = false;
     int prompt_scale = 1;
     std::span<const controls::PromptRect> prompts;
+    std::shared_ptr<std::vector<uint8_t>> unpainted;   // level 0 as the game drew it, for the Original prompt style
 };
 struct Xfb : Tex { uint64_t frame = 0; };
 std::unordered_map<uint32_t, Tex> texs;            // decoded textures, by id
@@ -451,12 +452,22 @@ GLuint make_texture(int w, int h, int levels, GLenum format) {
     return texture;
 }
 
+bool original_prompts = false;   // what the prompt textures hold now
+
 void paint_prompt_texture(const Tex& texture, const controls::Labels* previous = nullptr) {
     if (texture.prompts.empty()) return;
     bind_texture(8, texture.name);
     for (const auto& r : texture.prompts) {
-        if (previous && (*previous)[r.action] == active_labels[r.action]) continue;
         const int k=texture.prompt_scale;
+        if (original_prompts) {
+            if (!texture.unpainted) continue;
+            glPixelStorei(GL_UNPACK_ROW_LENGTH, texture.w);
+            glTexSubImage2D(GL_TEXTURE_2D, 0, r.x*k, r.y*k, r.w*k, r.h*k, GL_RGBA, GL_UNSIGNED_BYTE,
+                            texture.unpainted->data() + (size_t(r.y)*k*texture.w + size_t(r.x)*k) * 4);
+            glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+            continue;
+        }
+        if (previous && (*previous)[r.action] == active_labels[r.action]) continue;
         auto badge = controls::render_prompt(active_labels[r.action], r.w*k, r.h*k);
         glTexSubImage2D(GL_TEXTURE_2D, 0, r.x*k, r.y*k, r.w*k, r.h*k, GL_RGBA, GL_UNSIGNED_BYTE, badge.data());
     }
@@ -464,10 +475,13 @@ void paint_prompt_texture(const Tex& texture, const controls::Labels* previous =
 
 void refresh_prompt_labels() {
     auto labels = prompt_profile.labels();
-    if (labels == active_labels) return;
+    const bool original = prompt_profile.override_style == controls::Style::Original;
+    if (labels == active_labels && original == original_prompts) return;
+    const bool all = original != original_prompts;
+    original_prompts = original;
     active_labels.swap(labels);
     ++label_revision;
-    for (const auto& [id, t] : texs) paint_prompt_texture(t, &labels);
+    for (const auto& [id, t] : texs) paint_prompt_texture(t, all ? nullptr : &labels);
     if (std::getenv("WIIKIT_GRAPHICS_TRACE"))
         rt_log("controls: prompt style %s, A=%s B=%s", controls::style_names[int(prompt_profile.override_style == controls::Style::Auto ?
                prompt_profile.last : prompt_profile.override_style)], active_labels[controls::A].c_str(), active_labels[controls::B].c_str());
@@ -1711,6 +1725,11 @@ size_t exec(const std::vector<uint8_t>& data, size_t from = 0, bool stop_at_fram
                 rt_log("texture packs: replaced %s at %d x %d, %zu authored levels",disc.identifier().c_str(),tw,th,replacement.size());
             t.prompt_scale=tw/w;
             t.prompts = lookup_prompts ? lookup_prompts(content, w, h) : std::span<const controls::PromptRect>{};
+            t.unpainted.reset();
+            if (!t.prompts.empty()) {
+                t.unpainted = std::make_shared<std::vector<uint8_t>>(size_t(tw) * th * 4);
+                glGetTexImage(GL_TEXTURE_2D, 0, GL_RGBA, GL_UNSIGNED_BYTE, t.unpainted->data());
+            }
             paint_prompt_texture(t);
             map_src[m] = id;
             if (recording_valid) {
@@ -2933,6 +2952,21 @@ void video_edit_controls() {
     settings_fresh = true;       // the keys that closed the editor are not the page's
     redraw_window = true;
 #endif
+}
+int video_prompt_style() { return static_cast<int>(prompt_bindings.prompt_style()); }
+void video_set_prompt_style(int style) {
+    if (style < 0 || style >= static_cast<int>(std::size(controls::style_names)) || style == video_prompt_style()) return;
+    const std::string path = opt.keys.empty() ? "keys.txt" : opt.keys;
+    controls::Document document = prompt_bindings;
+    document.set_preferences(controls::Style(style), document.camera_inverted(), document.dead_zone_percent());
+    FILE* out = std::fopen(path.c_str(), "wb");
+    if (!out || std::fwrite(document.text.data(), 1, document.text.size(), out) != document.text.size()) {
+        rt_log("video: cannot save the button prompt style to %s", path.c_str());
+        if (out) std::fclose(out);
+        return;
+    }
+    std::fclose(out);
+    load_keys(path);
 }
 void close_settings() {
     settings_state = Settings::Closed;

@@ -53,11 +53,11 @@ constexpr const char* tab_names[][5] = {
     {"Affichage", "Qualité", "Cadence", "HDR", "Jeu"},
     {"Anzeige", "Qualität", "Bildrate", "HDR", "Spiel"}
 };
-struct GameLabels { const char *difficulty, *controls, *edit, *open, *note, *camera; };
+struct GameLabels { const char *difficulty, *controls, *edit, *open, *note, *camera, *prompts, *keyboard; };
 constexpr GameLabels game_labels[] = {
-    {"Difficulty", "Controls", "Edit bindings…", "Open", "The next terminal save will store your choice.", "Camera speed"},
-    {"Difficulté", "Commandes", "Modifier les touches…", "Ouvrir", "La prochaine sauvegarde au terminal conservera ce choix.", "Vitesse de la caméra"},
-    {"Schwierigkeit", "Steuerung", "Belegung ändern…", "Öffnen", "Der nächste Terminal-Speicherstand übernimmt die Auswahl.", "Kamerageschwindigkeit"}
+    {"Difficulty", "Controls", "Edit bindings…", "Open", "The next terminal save will store your choice.", "Camera speed", "Button prompts", "Keyboard"},
+    {"Difficulté", "Commandes", "Modifier les touches…", "Ouvrir", "La prochaine sauvegarde au terminal conservera ce choix.", "Vitesse de la caméra", "Icônes des touches", "Clavier"},
+    {"Schwierigkeit", "Steuerung", "Belegung ändern…", "Öffnen", "Der nächste Terminal-Speicherstand übernimmt die Auswahl.", "Kamerageschwindigkeit", "Tastensymbole", "Tastatur"}
 };
 using enum GraphicsRow;
 constexpr GraphicsRow display_rows[] = {Resolution, Scale, Filter, Aspect, VSync};
@@ -65,9 +65,9 @@ constexpr GraphicsRow quality_rows[] = {Msaa, Anisotropy};
 constexpr GraphicsRow rate_rows[] = {Rate, ShowFps, FrameTimes};
 #ifdef _WIN32
 constexpr GraphicsRow hdr_rows[] = {Hdr, PaperWhite, Peak};
-constexpr GraphicsRow game_rows[] = {Difficulty, CameraSpeed, Controls};
+constexpr GraphicsRow game_rows[] = {Difficulty, CameraSpeed, Prompts, Controls};
 #else
-constexpr GraphicsRow game_rows[] = {Difficulty, CameraSpeed};
+constexpr GraphicsRow game_rows[] = {Difficulty, CameraSpeed, Prompts};
 #endif
 struct Tab { int name; std::span<const GraphicsRow> rows; };
 std::vector<Tab> tabs_of(const GraphicsMenu& menu) {
@@ -146,6 +146,7 @@ void draw_graphics_menu(const GraphicsMenu& menu, GraphicsCanvas& canvas) {
             case GraphicsRow::Peak: return hdr[2];
             case GraphicsRow::Difficulty: return game.difficulty;
             case GraphicsRow::CameraSpeed: return game.camera;
+            case GraphicsRow::Prompts: return game.prompts;
             case GraphicsRow::Controls: return game.controls;
             }
             return {};
@@ -171,6 +172,9 @@ void draw_graphics_menu(const GraphicsMenu& menu, GraphicsCanvas& canvas) {
             case GraphicsRow::Peak: return s.peak_nits ? std::to_string(s.peak_nits) + " cd/m²" : t.display;
             case GraphicsRow::Difficulty: return difficulty_labels[menu.language].modes[menu.difficulty];
             case GraphicsRow::CameraSpeed: return s.camera_speed == 100 ? t.original : s.camera_speed == 150 ? "1.5×" : "2×";
+            case GraphicsRow::Prompts:
+                return menu.prompts == 1 ? game.keyboard : menu.prompts == 2 ? "PlayStation" : menu.prompts == 3 ? "Xbox" :
+                       menu.prompts == 4 ? t.original : "Auto";
             case GraphicsRow::Controls: return game.edit;
             }
             return {};

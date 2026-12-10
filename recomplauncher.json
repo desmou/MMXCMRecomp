@@ -21,15 +21,15 @@
     "label": "Download build tools and build the game from your disc",
     "keeps_copy": true,
     "done": [
-      "{data}/Installations/65b10a0ca0cd90c4/GXRP08/ready",
-      "{data}/Installations/65b10a0ca0cd90c4/GXRP08/native/wiiboot.exe",
-      "{data}/Installations/65b10a0ca0cd90c4/GXRP08/native/SDL3.dll",
-      "{data}/Installations/65b10a0ca0cd90c4/GXRP08/extract/sys/main.dol",
-      "{data}/Installations/65b10a0ca0cd90c4/GXRP08/generated/symbols.tsv",
-      "{data}/Installations/65b10a0ca0cd90c4/GXRP08/extract/files/data/rkrpg_1.fst",
-      "{data}/Installations/65b10a0ca0cd90c4/GXRP08/fonts/dsp_coef.bin",
-      "{data}/Installations/65b10a0ca0cd90c4/GXRP08/fonts/font_western.bin",
-      "{data}/Installations/65b10a0ca0cd90c4/GXRP08/fonts/font_japanese.bin"
+      "{data}/Installations/1ba8df6dfe37133c/GXRP08/ready",
+      "{data}/Installations/1ba8df6dfe37133c/GXRP08/native/wiiboot.exe",
+      "{data}/Installations/1ba8df6dfe37133c/GXRP08/native/SDL3.dll",
+      "{data}/Installations/1ba8df6dfe37133c/GXRP08/extract/sys/main.dol",
+      "{data}/Installations/1ba8df6dfe37133c/GXRP08/generated/symbols.tsv",
+      "{data}/Installations/1ba8df6dfe37133c/GXRP08/extract/files/data/rkrpg_1.fst",
+      "{data}/Installations/1ba8df6dfe37133c/GXRP08/fonts/dsp_coef.bin",
+      "{data}/Installations/1ba8df6dfe37133c/GXRP08/fonts/font_western.bin",
+      "{data}/Installations/1ba8df6dfe37133c/GXRP08/fonts/font_japanese.bin"
     ]
   },
   "saves": ["{data}/Memory Cards/GXRP08.raw", "{data}/keys.txt", "{data}/graphics.cfg"],

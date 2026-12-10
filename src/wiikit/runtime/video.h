@@ -138,6 +138,10 @@ struct SettingsPage {
 void video_install_settings_page(SettingsPage page);
 // The bindings editor, as the pause box opens it. For the settings page's input, on the window's thread.
 void video_edit_controls();
+// The "Button prompts" choice of the keys file, as controls::Style's number. Setting it rewrites that
+// file and repaints the prompts. Both on the window's thread.
+int video_prompt_style();
+void video_set_prompt_style(int style);
 enum { INPUT_MODE_AUTO, INPUT_MODE_PAD, INPUT_MODE_KEYBOARD };
 void video_configure(const VideoOptions& o);
 // The host's input as a Wii Remote (read by wpad.cpp): WPAD core button

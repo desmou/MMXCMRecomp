@@ -6,7 +6,7 @@
 enum class GraphicsPage { Hidden, Options, Selected, Graphics, NewGameDifficulty };
 enum class GraphicsRow {
     Resolution, Scale, Filter, Aspect, VSync, Msaa, Anisotropy, Rate, ShowFps, FrameTimes,
-    Hdr, PaperWhite, Peak, Difficulty, CameraSpeed, Controls
+    Hdr, PaperWhite, Peak, Difficulty, CameraSpeed, Prompts, Controls
 };
 struct GraphicsMenu {
     GraphicsPage page = GraphicsPage::Hidden;
@@ -15,6 +15,7 @@ struct GraphicsMenu {
     GraphicsSettings draft;
     GraphicsResult result = GraphicsResult::Ready;
     int difficulty = 0;          // the Game tab's draft
+    int prompts = 0;             // and its button prompt style, as controls::Style's number
     bool host = false;           // over the paused game (F1): the Game tab is there too
     bool operator==(const GraphicsMenu&) const = default;
 };

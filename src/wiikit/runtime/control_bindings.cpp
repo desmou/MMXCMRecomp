@@ -189,7 +189,7 @@ bool Document::labeled_faces() const {
 }
 Style Document::prompt_style() const {
     auto v = field(text, Device::Keyboard, "Button prompts").values;
-    for (int i = 0; !v.empty() && i < 4; ++i)
+    for (int i = 0; !v.empty() && i < static_cast<int>(std::size(style_names)); ++i)
         if (same(v.back(), style_names[i])) return Style(i);
     return Style::Auto;
 }
@@ -286,7 +286,7 @@ bool PromptProfile::input(Style device, const std::string& physical) {
 }
 Labels PromptProfile::labels() const {
     Labels result;
-    const auto style = override_style == Style::Auto ? last : override_style;
+    const auto style = override_style == Style::Auto || override_style == Style::Original ? last : override_style;
     const auto& rows = style == Style::Keyboard ? keys : pad;
     static constexpr struct { const char *source, *ps, *xbox; } buttons[] = {
         {"South","×","A"},{"East","○","B"},{"West","□","X"},{"North","△","Y"},
