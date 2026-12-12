@@ -11,7 +11,8 @@ std::span<const controls::PromptRect> game_prompt_atlas(uint64_t content, int wi
     };
     static constexpr PromptRect menu_tabs[] = {{8,8,26,20,L},{264,8,26,20,R}};
     static constexpr PromptRect help[] = {{144,0,24,24,A},{168,0,24,24,B},{192,0,24,24,L},{216,0,24,24,R}};
-    static constexpr PromptRect battle[] = {{403,7,23,23,A},{57,50,18,18,B}};
+    // The command bar's Y and X kidney shapes sit inside the bar, so their buttons are drawn over it.
+    static constexpr PromptRect battle[] = {{403,7,23,23,A},{57,50,18,18,B},{171,0,25,25,Y,true},{205,17,22,22,X,true}};
     static constexpr PromptRect charge[] = {{440,88,72,48,A}};
     static constexpr PromptRect arts[] = {{448,0,24,24,A}};
     static constexpr PromptRect weapon[] = {{328,96,32,32,A},{360,96,32,32,Y},{392,96,32,32,X},{424,96,32,32,B}};

@@ -94,14 +94,16 @@ std::vector<float> fill(const std::vector<Edge>& edges, int width, int height) {
 }
 
 // Draw a 64-unit icon centred in the rectangle, with a dark edge so white pictures read on light art.
-std::vector<uint8_t> render_icon(const PromptIcon& icon, int width, int height) {
+std::vector<uint8_t> render_icon(const PromptIcon& icon, int width, int height, bool filled) {
     const float size = float(std::min(width, height));
-    const float edge = std::max(1.f, size * .04f), gutter = 1;
+    const float edge = std::max(1.f, size * .04f), gutter = filled ? 0.f : 1.f;
     const float drawn = std::max(1.f, size - 2 * (edge + gutter));
-    // The pictures sit in 8..56; stick arrows reach a little further. Show 54 units around the picture.
+    // The pictures sit in 8..56; stick arrows reach a little further. Show 54 units around the picture,
+    // or only the 48 of a button that should fill its rectangle.
+    const float window = filled ? 48.f : 54.f;
     std::vector<Edge> edges;
     for (int i = 0; i < icon.count; ++i) outline(icon_shapes[icon.first + i].path, 1, 0, 0, edges);
-    float low[2] = {5, 5};
+    float low[2] = {filled ? 8.f : 5.f, filled ? 8.f : 5.f};
     for (int axis = 0; axis < 2; ++axis) {
         float a = 64, b = 0;
         for (const auto& e : edges) {
@@ -109,9 +111,9 @@ std::vector<uint8_t> render_icon(const PromptIcon& icon, int width, int height) 
             b = std::max({b, axis ? e.y0 : e.x0, axis ? e.y1 : e.x1});
         }
         low[axis] = std::min(low[axis], a);
-        low[axis] = std::max(low[axis], b - 54);
+        low[axis] = std::max(low[axis], b - window);
     }
-    const float scale = drawn / 54;
+    const float scale = drawn / window;
     const float ox = (width - drawn) / 2 - low[0] * scale, oy = (height - drawn) / 2 - low[1] * scale;
     const size_t pixels = size_t(width) * height;
     std::vector<float> color(pixels * 3), alpha(pixels);
@@ -166,10 +168,10 @@ std::vector<uint8_t> render_icon(const PromptIcon& icon, int width, int height) 
 }
 }
 
-std::vector<uint8_t> render_prompt(const std::string& label, int width, int height, Style style) {
+std::vector<uint8_t> render_prompt(const std::string& label, int width, int height, Style style, bool filled) {
     if (style == Style::Xbox || style == Style::PlayStation || style == Style::Switch)
         for (const auto& icon : prompt_icons)
-            if (icon.style == style && label == icon.label) return render_icon(icon, width, height);
+            if (icon.style == style && label == icon.label) return render_icon(icon, width, height, filled);
     // Keep a transparent gutter between neighboring sprites. Draw the symbols
     // geometrically so a system font is never required for controller prompts.
     std::vector<uint8_t> result(size_t(width) * height * 4);

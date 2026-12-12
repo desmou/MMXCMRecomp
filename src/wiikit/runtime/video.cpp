@@ -469,7 +469,17 @@ void paint_prompt_texture(const Tex& texture, const controls::Labels* previous =
             continue;
         }
         if (previous && (*previous)[r.action] == active_labels[r.action]) continue;
-        auto badge = controls::render_prompt(active_labels[r.action], r.w*k, r.h*k, active_style);
+        auto badge = controls::render_prompt(active_labels[r.action], r.w*k, r.h*k, active_style, r.over);
+        if (r.over && texture.unpainted) {
+            // Blend the button over the game's own pixels, so the frame around it stays.
+            for (int y = 0; y < r.h*k; ++y) for (int x = 0; x < r.w*k; ++x) {
+                uint8_t* top = &badge[(size_t(y)*r.w*k + x) * 4];
+                const uint8_t* base = texture.unpainted->data() + ((size_t(r.y*k + y))*texture.w + r.x*k + x) * 4;
+                const int a = top[3], b = base[3] * (255 - a) / 255, total = a + b;
+                for (int c = 0; c < 3; ++c) top[c] = uint8_t(total ? (top[c]*a + base[c]*b) / total : 0);
+                top[3] = uint8_t(total);
+            }
+        }
         glTexSubImage2D(GL_TEXTURE_2D, 0, r.x*k, r.y*k, r.w*k, r.h*k, GL_RGBA, GL_UNSIGNED_BYTE, badge.data());
     }
 }

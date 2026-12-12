@@ -18,6 +18,8 @@ using Labels = std::array<std::string, Count>;
 struct PromptRect {
     int x, y, w, h;
     Action action;
+    // Draw a round button over the game's art instead of replacing the rectangle, for a symbol inside a frame.
+    bool over = false;
 };
 using AtlasLookup = std::span<const PromptRect> (*)(uint64_t content, int width, int height);
 // Accessed by the renderer and menu painter on the window thread.
@@ -25,5 +27,7 @@ const Labels& prompt_labels();
 uint64_t prompt_revision();
 bool invert_camera();
 // Xbox, PlayStation and Switch labels with a picture are drawn as that picture; others as a text badge.
-std::vector<uint8_t> render_prompt(const std::string& label, int width, int height, Style style = Style::Keyboard);
+// A filled prompt uses the whole rectangle, with no transparent gutter.
+std::vector<uint8_t> render_prompt(const std::string& label, int width, int height, Style style = Style::Keyboard,
+                                   bool filled = false);
 }
