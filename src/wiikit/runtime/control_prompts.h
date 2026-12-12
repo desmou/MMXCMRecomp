@@ -20,6 +20,8 @@ struct PromptRect {
     Action action;
     // Draw a round button over the game's art instead of replacing the rectangle, for a symbol inside a frame.
     bool over = false;
+    // Paint the symbol at the centre out to the blue box around it, then draw the button in its place.
+    bool erase = false;
 };
 using AtlasLookup = std::span<const PromptRect> (*)(uint64_t content, int width, int height);
 // Accessed by the renderer and menu painter on the window thread.

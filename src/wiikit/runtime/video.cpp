@@ -455,6 +455,41 @@ GLuint make_texture(int w, int h, int levels, GLenum format) {
 bool original_prompts = false;   // what the prompt textures hold now
 controls::Style active_style = controls::Style::Keyboard;   // which pictures the labels are drawn with
 
+// Replace the non-blue shape at the centre of a prompt rectangle with the blue of its row, so a
+// button can be drawn in place of the game's symbol inside one of its blue boxes.
+void erase_prompt_symbol(std::vector<uint8_t>& rgba, int w, int h) {
+    auto blue = [&](size_t p) { return rgba[p*4 + 2] > rgba[p*4] + 40; };
+    std::vector<uint8_t> shape(size_t(w) * h);
+    std::vector<std::pair<int, int>> stack{{w / 2, h / 2}};
+    while (!stack.empty()) {
+        auto [x, y] = stack.back();
+        stack.pop_back();
+        if (x < 0 || y < 0 || x >= w || y >= h) continue;
+        const size_t p = size_t(y) * w + x;
+        if (shape[p] || blue(p)) continue;
+        shape[p] = 1;
+        stack.insert(stack.end(), {{x + 1, y}, {x - 1, y}, {x, y + 1}, {x, y - 1}});
+    }
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            if (!shape[size_t(y) * w + x]) continue;
+            int end = x;
+            while (end < w && shape[size_t(y) * w + end]) ++end;
+            const int left = x - 1, right = end;
+            const bool has_left = left >= 0 && blue(size_t(y) * w + left), has_right = right < w && blue(size_t(y) * w + right);
+            for (int i = x; i < end; ++i) {
+                const float t = has_left && has_right ? float(i - left) / float(right - left) : has_right ? 1.f : 0.f;
+                for (int c = 0; c < 4; ++c) {
+                    const float a = has_left ? rgba[(size_t(y) * w + left) * 4 + c] : 0.f;
+                    const float b = has_right ? rgba[(size_t(y) * w + right) * 4 + c] : a;
+                    rgba[(size_t(y) * w + i) * 4 + c] = uint8_t(std::lround(has_left || has_right ? (has_left ? a : b) * (1 - t) + b * t
+                                                                                                 : rgba[(size_t(y) * w + i) * 4 + c]));
+                }
+            }
+            x = end;
+        }
+}
+
 void paint_prompt_texture(const Tex& texture, const controls::Labels* previous = nullptr) {
     if (texture.prompts.empty()) return;
     bind_texture(8, texture.name);
@@ -469,12 +504,17 @@ void paint_prompt_texture(const Tex& texture, const controls::Labels* previous =
             continue;
         }
         if (previous && (*previous)[r.action] == active_labels[r.action]) continue;
-        auto badge = controls::render_prompt(active_labels[r.action], r.w*k, r.h*k, active_style, r.over);
-        if (r.over && texture.unpainted) {
+        auto badge = controls::render_prompt(active_labels[r.action], r.w*k, r.h*k, active_style, r.over || r.erase);
+        if ((r.over || r.erase) && texture.unpainted) {
+            std::vector<uint8_t> art(size_t(r.w*k) * r.h*k * 4);
+            for (int y = 0; y < r.h*k; ++y)
+                std::memcpy(&art[size_t(y) * r.w*k * 4], texture.unpainted->data() + ((size_t(r.y*k + y))*texture.w + r.x*k) * 4,
+                            size_t(r.w*k) * 4);
+            if (r.erase) erase_prompt_symbol(art, r.w*k, r.h*k);
             // Blend the button over the game's own pixels, so the frame around it stays.
             for (int y = 0; y < r.h*k; ++y) for (int x = 0; x < r.w*k; ++x) {
                 uint8_t* top = &badge[(size_t(y)*r.w*k + x) * 4];
-                const uint8_t* base = texture.unpainted->data() + ((size_t(r.y*k + y))*texture.w + r.x*k + x) * 4;
+                const uint8_t* base = &art[(size_t(y)*r.w*k + x) * 4];
                 const int a = top[3], b = base[3] * (255 - a) / 255, total = a + b;
                 for (int c = 0; c < 3; ++c) top[c] = uint8_t(total ? (top[c]*a + base[c]*b) / total : 0);
                 top[3] = uint8_t(total);
