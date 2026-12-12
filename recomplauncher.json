@@ -21,15 +21,15 @@
     "label": "Download build tools and build the game from your disc",
     "keeps_copy": true,
     "done": [
-      "{data}/Installations/27107991315e74ca/GXRP08/ready",
-      "{data}/Installations/27107991315e74ca/GXRP08/native/wiiboot.exe",
-      "{data}/Installations/27107991315e74ca/GXRP08/native/SDL3.dll",
-      "{data}/Installations/27107991315e74ca/GXRP08/extract/sys/main.dol",
-      "{data}/Installations/27107991315e74ca/GXRP08/generated/symbols.tsv",
-      "{data}/Installations/27107991315e74ca/GXRP08/extract/files/data/rkrpg_1.fst",
-      "{data}/Installations/27107991315e74ca/GXRP08/fonts/dsp_coef.bin",
-      "{data}/Installations/27107991315e74ca/GXRP08/fonts/font_western.bin",
-      "{data}/Installations/27107991315e74ca/GXRP08/fonts/font_japanese.bin"
+      "{data}/Installations/78af8d4e07845b46/GXRP08/ready",
+      "{data}/Installations/78af8d4e07845b46/GXRP08/native/wiiboot.exe",
+      "{data}/Installations/78af8d4e07845b46/GXRP08/native/SDL3.dll",
+      "{data}/Installations/78af8d4e07845b46/GXRP08/extract/sys/main.dol",
+      "{data}/Installations/78af8d4e07845b46/GXRP08/generated/symbols.tsv",
+      "{data}/Installations/78af8d4e07845b46/GXRP08/extract/files/data/rkrpg_1.fst",
+      "{data}/Installations/78af8d4e07845b46/GXRP08/fonts/dsp_coef.bin",
+      "{data}/Installations/78af8d4e07845b46/GXRP08/fonts/font_western.bin",
+      "{data}/Installations/78af8d4e07845b46/GXRP08/fonts/font_japanese.bin"
     ]
   },
   "saves": ["{data}/Memory Cards/GXRP08.raw", "{data}/keys.txt", "{data}/graphics.cfg"],
@@ -68,12 +68,13 @@
       "id": "aspect",
       "label": "Aspect ratio",
       "group": "Display",
-      "help": "Widescreen expands the view to 16:9.",
+      "help": "Widescreen expands the view to 16:9. Ultrawide fills the window, up to 32:9.",
       "in": "args",
       "choices": [
         {"label": "In-game setting", "args": []},
         {"label": "Original (4:3)", "args": ["--aspect=4:3"]},
-        {"label": "Widescreen (16:9)", "args": ["--aspect=16:9"]}
+        {"label": "Widescreen (16:9)", "args": ["--aspect=16:9"]},
+        {"label": "Ultrawide", "args": ["--aspect=ultrawide"]}
       ]
     },
     {

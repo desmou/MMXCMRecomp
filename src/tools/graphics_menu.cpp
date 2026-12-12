@@ -100,7 +100,13 @@ bool edit_page(GraphicsMenu& menu, bool& applied, uint16_t pressed, uint16_t rep
             while (!(status.sample_mask & (1u << draft.samples)));
             break;
         case GraphicsRow::Rate: draft.rate = cycle(draft.rate, std::array{0, 60, 120, 144, -1, -2}, step); break;
-        case GraphicsRow::Aspect: draft.widescreen = !draft.widescreen; break;
+        case GraphicsRow::Aspect: {
+            // 4:3, 16:9, then Ultrawide: the window's own shape, up to 32:9
+            const int shape = cycle(!draft.widescreen ? 0 : draft.ultrawide ? 2 : 1, std::array{0, 1, 2}, step);
+            draft.widescreen = shape > 0;
+            draft.ultrawide = shape == 2;
+            break;
+        }
         case GraphicsRow::VSync: draft.vsync = !draft.vsync; break;
         case GraphicsRow::ShowFps: draft.show_fps = !draft.show_fps; break;
         case GraphicsRow::Anisotropy:

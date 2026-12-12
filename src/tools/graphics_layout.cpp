@@ -158,7 +158,10 @@ void draw_graphics_menu(const GraphicsMenu& menu, GraphicsCanvas& canvas) {
                        s.height == 2160 ? "2160p (4K)" : std::to_string(s.height) + "p";
             case GraphicsRow::Scale: return s.supersampling ? std::to_string(s.supersampling) + "%" : t.preset;
             case GraphicsRow::Filter: return s.linear_downsample ? t.linear : t.area;
-            case GraphicsRow::Aspect: return s.widescreen ? "16:9" : "4:3";
+            case GraphicsRow::Aspect: {
+                constexpr const char* ultrawide[] = {"Ultrawide", "Ultra-large", "Ultrabreit"};
+                return !s.widescreen ? "4:3" : s.ultrawide ? ultrawide[menu.language] : "16:9";
+            }
             case GraphicsRow::VSync: return s.vsync ? t.on : t.off;
             case GraphicsRow::Msaa: return s.samples ? std::to_string(s.samples) + "× MSAA" : t.off;
             case GraphicsRow::Anisotropy: return s.anisotropy > 1 ? std::to_string(s.anisotropy) + "×" : t.off;

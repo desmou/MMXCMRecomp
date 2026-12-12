@@ -26,7 +26,7 @@ namespace {
 fs::path source, data, root, region, previous, log_path, previous_installations, pending_disc;
 bool portable, standalone, managed;
 HWND main_window, status, action, languages, log_button, rebuild, choose_disc, check_update;
-HWND resolution, antialiasing, frame_rate, anisotropy, render_scale, widescreen, vsync, show_fps, frame_times, controls_button;
+HWND resolution, antialiasing, frame_rate, anisotropy, render_scale, aspect, vsync, show_fps, frame_times, controls_button;
 HWND hdr_output, paper_white, peak_brightness, texture_packs_button;
 HWND automatic_updates, change_folder, alternate_disc;
 HWND display_hint, game_hint, controls_hint;
@@ -373,7 +373,10 @@ int managed_play(const std::vector<std::wstring>& args) {
         else if (arg == L"--language=de") language = L"de";
         else if (arg == L"--fullscreen") fullscreen = true;
         else if (arg == L"--windowed") fullscreen = false;
-        else if (arg == L"--aspect=16:9" || arg == L"--aspect=4:3") settings.widescreen = arg == L"--aspect=16:9";
+        else if (arg == L"--aspect=16:9" || arg == L"--aspect=4:3" || arg == L"--aspect=ultrawide") {
+            settings.widescreen = arg != L"--aspect=4:3";
+            settings.ultrawide = arg == L"--aspect=ultrawide";
+        }
         else if (arg == L"--vsync=on" || arg == L"--vsync=off") settings.vsync = arg == L"--vsync=on";
         // The 50 Hz fallback has no entry on the game page. A launch option can still choose it.
         else if (arg == L"--video-mode=50" || arg == L"--video-mode=60") settings.sixty_hz = arg == L"--video-mode=60";
@@ -400,7 +403,9 @@ DisplayLimits display_limits(const GraphicsSettings& settings) {
     // The game opens a 720-line window. Fixed presets scale the console EFB
     // uniformly, while percentage presets follow the picture's aspect ratio.
     const int height = settings.supersampling ? 720 * settings.supersampling / 100 : settings.height ? settings.height : 720;
-    const int width = settings.supersampling && settings.widescreen ? MulDiv(height, 16, 9) : MulDiv(height, 4, 3);
+    // Ultrawide follows the window; 21:9 stands for it here.
+    const int width = !settings.supersampling || !settings.widescreen ? MulDiv(height, 4, 3) :
+                      settings.ultrawide ? MulDiv(height, 64, 27) : MulDiv(height, 16, 9);
     const int efb_height = MulDiv(height, 528, 480);
     static int last_width = 0, last_height = 0;
     static DisplayLimits limits;
@@ -463,7 +468,7 @@ void read_graphics() {
     const int last = int(SendMessageW(anisotropy, CB_GETCOUNT, 0, 0)) - 1;
     const int level = index_of(anisotropy, s.anisotropy);
     SendMessageW(anisotropy, CB_SETCURSEL, level < 0 ? last : level, 0);
-    SendMessageW(widescreen, BM_SETCHECK, s.widescreen ? BST_CHECKED : BST_UNCHECKED, 0);
+    SendMessageW(aspect, CB_SETCURSEL, index_of(aspect, !s.widescreen ? 0 : s.ultrawide ? 2 : 1), 0);
     SendMessageW(vsync, BM_SETCHECK, s.vsync ? BST_CHECKED : BST_UNCHECKED, 0);
     SendMessageW(show_fps, BM_SETCHECK, s.show_fps ? BST_CHECKED : BST_UNCHECKED, 0);
     SendMessageW(frame_times, BM_SETCHECK, s.show_frame_times ? BST_CHECKED : BST_UNCHECKED, 0);
@@ -480,7 +485,7 @@ void save_graphics() {
     auto s = read_graphics_settings(in); // keeps what has no control here: the 50 Hz fallback and the New Game highlight
     in.close();
     s.height = selected(resolution); s.samples = selected(antialiasing); s.rate = selected(frame_rate);
-    s.widescreen = checked(widescreen); s.vsync = checked(vsync); s.show_fps = checked(show_fps);
+    s.widescreen = selected(aspect) > 0; s.ultrawide = selected(aspect) == 2; s.vsync = checked(vsync); s.show_fps = checked(show_fps);
     s.anisotropy = selected(anisotropy); s.supersampling = selected(render_scale);
     s.show_frame_times = checked(frame_times);
     s.hdr = selected(hdr_output) == 1;
@@ -513,7 +518,7 @@ void refresh(const wchar_t* message = nullptr) {
     EnableMenuItem(options, 106, MF_BYCOMMAND | (idle && !current ? MF_ENABLED : MF_GRAYED));
     EnableMenuItem(options, 107, MF_BYCOMMAND | (idle && !managed ? MF_ENABLED : MF_GRAYED));
     CheckMenuItem(options, 105, MF_BYCOMMAND | (updates::automatic() ? MF_CHECKED : MF_UNCHECKED));
-    for (auto control : {languages, resolution, antialiasing, frame_rate, anisotropy, render_scale, widescreen, vsync, show_fps, frame_times,
+    for (auto control : {languages, resolution, antialiasing, frame_rate, anisotropy, render_scale, aspect, vsync, show_fps, frame_times,
                          hdr_output,paper_white,peak_brightness})
         EnableWindow(control, idle && !standalone);
     EnableWindow(log_button, !log_path.empty());
@@ -623,10 +628,13 @@ LRESULT CALLBACK window_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             for (int rate : {60, 120, 144})
                 item(frame_rate, rate, (std::to_wstring(rate) + L" fps").c_str());
             item(frame_rate, -2, L"Unlocked");
-            widescreen = view::checkbox(Page::Display, L"Widescreen (16:9)", 114, 376, 289, 245);
-            vsync = view::checkbox(Page::Display, L"VSync", 115, 657, 289, 260);
-            show_fps = view::checkbox(Page::Display, L"Show FPS", 116, 376, 334, 245);
-            frame_times = view::checkbox(Page::Display, L"Frame-time graph", 119, 657, 334, 260);
+            aspect = view::field(Page::Display, L"Aspect ratio", 114, 267);
+            item(aspect, 0, L"Original (4:3)");
+            item(aspect, 1, L"Widescreen (16:9)");
+            item(aspect, 2, L"Ultrawide (fills the window)");
+            vsync = view::checkbox(Page::Display, L"VSync", 115, 376, 317, 245);
+            show_fps = view::checkbox(Page::Display, L"Show FPS", 116, 657, 317, 260);
+            frame_times = view::checkbox(Page::Display, L"Frame-time graph", 119, 376, 357, 245);
 
             render_scale = view::field(Page::Rendering, L"Render scale", 118, 177);
             for (int percent : render_percentages)
@@ -806,10 +814,10 @@ LRESULT CALLBACK window_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                 if (LOWORD(wp) == 110)
                     write_setting(root.parent_path() / L"language.txt", std::to_string(SendMessageW(languages, CB_GETCURSEL, 0, 0)));
                 if (LOWORD(wp) == 111) SendMessageW(render_scale, CB_SETCURSEL, 0, 0);
-                if ((LOWORD(wp) >= 111 && LOWORD(wp) <= 113) || LOWORD(wp) == 117 || LOWORD(wp) == 118 ||
+                if ((LOWORD(wp) >= 111 && LOWORD(wp) <= 114) || LOWORD(wp) == 117 || LOWORD(wp) == 118 ||
                     (LOWORD(wp) >= 120 && LOWORD(wp) <= 122)) save_graphics();
             }
-            if (HIWORD(wp) == BN_CLICKED && ((LOWORD(wp) >= 114 && LOWORD(wp) <= 116) || LOWORD(wp) == 119) && !child && !standalone)
+            if (HIWORD(wp) == BN_CLICKED && ((LOWORD(wp) >= 115 && LOWORD(wp) <= 116) || LOWORD(wp) == 119) && !child && !standalone)
                 save_graphics();
             return 0;
         case WM_APP + 1:

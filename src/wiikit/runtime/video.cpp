@@ -121,7 +121,7 @@ GraphicsOverlay paint_overlay = nullptr;
 // it is drawing; while the page is open no record is executed, and the game waits as its queue fills.
 SettingsPage settings_page;
 enum class Settings { Closed, Opening, Open } settings_state = Settings::Closed;
-bool settings_wide = false;      // the held picture keeps the shape it was drawn for
+float settings_aspect = 4.f / 3; // the held picture keeps the shape it was drawn for
 bool frame_reached = false;      // exec stopped at the end of a frame
 int resumed_frames = 0;          // frames that queued up behind the page: no sign of a slow GPU
 bool pad_withheld = false;       // the page has the pad, and then until its buttons are released
@@ -144,9 +144,19 @@ constexpr const char* mode_names[]{"Original","Hard","Nightmare"};
 std::mutex notice_mutex;
 std::string difficulty_notice;
 uint64_t notice_until = 0;
-constexpr float original_aspect = 4.f / 3, wide_aspect = 16.f / 9;
-constexpr float original_width_in_wide = original_aspect / wide_aspect;
-float screen_aspect(bool widescreen) { return opt.widescreen || widescreen ? wide_aspect : original_aspect; }
+constexpr float original_aspect = 4.f / 3, wide_aspect = 16.f / 9, ultrawide_window = 64.f / 27, widest_aspect = 32.f / 9;
+// The picture's shape: 4:3, 16:9, or with Ultrawide the window's own between 16:9 and 32:9
+float screen_aspect(const GraphicsSettings& s, float w = 0, float h = 0) {
+    if (!opt.widescreen && !s.widescreen) return original_aspect;
+    if (!s.ultrawide) return wide_aspect;
+    if (w <= 0 || h <= 0) {
+        int pw = 0, ph = 0;
+        if (win) SDL_GetWindowSizeInPixels(win, &pw, &ph);
+        w = float(pw), h = float(ph);
+    }
+    return h > 0 ? std::clamp(w / h, wide_aspect, widest_aspect) : wide_aspect;
+}
+float picture_aspect = original_aspect;   // the shape the game's frames are drawn for now
 GLuint copy_prog;
 GLint copy_rect_loc, copy_mode_loc;
 constexpr size_t VBO_CAP = 64u << 20;
@@ -1266,6 +1276,37 @@ bool full_width_overlay(const uint8_t* piece, int viewport_offset) {
     return false;
 }
 
+// A plain quad flat to the screen in the 3D view that covers the whole 4:3 frame: the tint behind a
+// close-up in dialogue. The game makes it only a little wider than 16:9, so a wider picture
+// draws it across its full width rather than narrowed with the scene.
+bool screen_tint(const uint8_t* piece) {
+    const uint32_t maps = used_maps();
+    for (int m = 0; m < 8; ++m) {
+        if (!(maps & (1u << m))) continue;
+        if (map_src[m] >> 32) return false;
+        auto texture = texs.find(uint32_t(map_src[m]));
+        if (texture == texs.end() || !texture->second.white) return false;
+    }
+    uint32_t count;
+    std::memcpy(&count, piece, sizeof count);
+    if (count != 4) return false;
+    float left = 0, right = 0, depth = 0;
+    for (uint32_t i = 0; i < count; ++i) {
+        GVtx v;
+        std::memcpy(&v, piece + sizeof count + i * sizeof v, sizeof v);
+        const int m = v.mtx[0] * 4;
+        float eye[3];
+        for (int r = 0; r < 3; ++r)
+            eye[r] = fx(m + r * 4) * v.pos[0] + fx(m + r * 4 + 1) * v.pos[1] + fx(m + r * 4 + 2) * v.pos[2] + fx(m + r * 4 + 3);
+        if (eye[2] >= 0 || (i && std::fabs(eye[2] - depth) > std::fabs(depth) * 1e-3f)) return false;
+        depth = eye[2];
+        const float x = (fx(0x1020) * eye[0] + fx(0x1021) * eye[2]) / -eye[2];
+        left = std::min(left, x);
+        right = std::max(right, x);
+    }
+    return left <= -1 && right >= 1;
+}
+
 // A VC_DRAW's pieces (each n, then n vertices), drawn with one call.
 void draw(uint8_t prim, uint8_t vflags, const uint8_t* pieces, uint32_t npieces, size_t pose_offset = 0) {
     uint32_t n = 0;
@@ -1312,15 +1353,17 @@ void draw(uint8_t prim, uint8_t vflags, const uint8_t* pieces, uint32_t npieces,
     const float center_x = fx(0x101D) - offx;
     // The minimap uses its own small perspective viewport inside a 2D frame.
     const bool scene_view = perspective && center_x - wd <= 2 && center_x + wd >= EFB_W - 2;
-    const bool wide = graphics.active.widescreen;
+    const bool wide = picture_aspect > original_aspect;
     auto& uniforms = vertex_uniforms.at(prog);
-    const float x_scale = wide && scene_view ? original_width_in_wide : 1.f;
+    // Wider than 4:3, the 3D view widens and the HUD keeps its own shape in the middle.
+    const float original_width = original_aspect / picture_aspect;
+    const float x_scale = wide && scene_view && !(prim == 0x80 && npieces == 1 && screen_tint(pieces)) ? original_width : 1.f;
     if (x_scale != uniforms.x_scale) {
         glProgramUniform1f(prog, uniforms.projection, x_scale);
         uniforms.x_scale = x_scale;
     }
     const bool frame_ui = wide && !scene_view && (perspective || !full_width_overlay(pieces, offx));
-    const float ui_scale = frame_ui ? original_width_in_wide : 1.f;
+    const float ui_scale = frame_ui ? original_width : 1.f;
     auto target_x = [&](float x) { return (x * ui_scale + EFB_W * .5f * (1 - ui_scale)) * efb_scale.x; };
     glViewportIndexedf(0, target_x(center_x - wd), (fx(0x101E) - ht - offy) * efb_scale.y,
                        2 * wd * ui_scale * efb_scale.x, 2 * ht * efb_scale.y);
@@ -1899,8 +1942,7 @@ namespace {
 // 448 lines or more is a whole picture kept inside a TV's overscan: it fills
 // the screen, so a PAL game's 60 Hz mode is framed as its 50 Hz mode is.
 struct Rect { float x, y, w, h; };
-Rect picture_rect(float w, float h, bool wide) {
-    float aspect = screen_aspect(wide);
+Rect picture_rect(float w, float h, float aspect) {
     float sw = w, sh = w / aspect;
     if (sh > h) { sh = h; sw = h * aspect; }
     const uint32_t lines = vi_lines.load();
@@ -1912,16 +1954,19 @@ PixelScale render_scale(const GraphicsSettings& settings) {
     int w = 0, h = 0;
     SDL_GetWindowSizeInPixels(win, &w, &h);
     if (settings.supersampling && w > 0 && h > 0) {
-        const auto r = picture_rect(float(w), float(h), settings.widescreen);
+        const auto r = picture_rect(float(w), float(h), screen_aspect(settings, float(w), float(h)));
         const auto dimension = [&](float pixels, int source) {
             const int output = std::max(1L, std::lround(pixels));
             return float(std::max(1L, std::lround(output * settings.supersampling / 100.))) / source;
         };
         return {dimension(r.w, scanout_w), dimension(r.h, scanout_h)};
     }
-    if (settings.height) return std::max(1.0f, settings.height / 480.0f);
-    float wanted = std::min<float>(h, w / screen_aspect(settings.widescreen));
-    return std::clamp(wanted / 480.0f, 1.0f, 4.5f);
+    // Wider than 16:9, the frame gains columns so its detail matches the 16:9 picture's.
+    const float aspect = screen_aspect(settings, float(w), float(h)), wider = std::max(1.f, aspect / wide_aspect);
+    if (settings.height) { const float s = std::max(1.0f, settings.height / 480.0f); return {s * wider, s}; }
+    float wanted = std::min<float>(h, w / aspect);
+    const float s = std::clamp(wanted / 480.0f, 1.0f, 4.5f);
+    return {s * wider, s};
 }
 
 bool save_graphics(const GraphicsSettings& s) {
@@ -1969,19 +2014,24 @@ void update_graphics() {
     } else {
         const auto old = graphics.active;
         if (wanted.hdr != old.hdr || wanted.height != old.height || wanted.supersampling != old.supersampling || wanted.samples != old.samples || wanted.rate != old.rate ||
-            wanted.widescreen != old.widescreen || (old.rate && !requested_graphics)) {
+            wanted.widescreen != old.widescreen || wanted.ultrawide != old.ultrawide || screen_aspect(wanted) != picture_aspect ||
+            (old.rate && !requested_graphics)) {
             reset_scenes();
             alternate_efb.release();
             catch_up_until = {};
         }
         graphics.active = wanted;
+        picture_aspect = screen_aspect(wanted);
         if (wanted.vsync != old.vsync) graphics.active.vsync = set_vsync(wanted.vsync, old.vsync);
-        if (wanted.widescreen != old.widescreen && !opt.window_w &&
+        if ((wanted.widescreen != old.widescreen || wanted.ultrawide != old.ultrawide) && !opt.window_w &&
             !(SDL_GetWindowFlags(win) & (SDL_WINDOW_FULLSCREEN | SDL_WINDOW_MAXIMIZED))) {
+            // A window the picture filled takes the new shape: Ultrawide opens at 21:9 and follows the window after.
             int w, h;
             SDL_GetWindowSize(win, &w, &h);
-            if (std::abs(w - std::lround(h * screen_aspect(old.widescreen))) <= 1)
-                SDL_SetWindowSize(win, std::lround(h * screen_aspect(wanted.widescreen)), h);
+            const auto shape = [](const GraphicsSettings& s) {
+                return !s.widescreen ? original_aspect : s.ultrawide ? ultrawide_window : wide_aspect; };
+            const float was = old.ultrawide && old.widescreen ? std::clamp(float(w) / h, wide_aspect, widest_aspect) : shape(old);
+            if (std::abs(w - std::lround(h * was)) <= 1) SDL_SetWindowSize(win, std::lround(h * shape(wanted)), h);
         }
         async_draw_done.store(wanted.rate || wanted.samples || graphics.active.vsync || scale.above(2), std::memory_order_relaxed);
         if (requested_graphics || requested_samples != wanted.samples) {
@@ -1989,9 +2039,9 @@ void update_graphics() {
             const bool saved = save_graphics(graphics.active);
             graphics.result = !saved ? GraphicsResult::SaveFailed : requested_samples != wanted.samples ? GraphicsResult::LowerSamples :
                 graphics.active.vsync == wanted.vsync ? GraphicsResult::Applied : GraphicsResult::Unsupported;
-            rt_log("video: applied graphics height=%d samples=%d rate=%d, preferences %s, widescreen=%d VSync=%d show FPS=%d",
+            rt_log("video: applied graphics height=%d samples=%d rate=%d, preferences %s, widescreen=%d ultrawide=%d VSync=%d show FPS=%d",
                    wanted.height, wanted.samples, wanted.rate, saved ? "saved" : "unavailable",
-                   wanted.widescreen, graphics.active.vsync, wanted.show_fps);
+                   wanted.widescreen, wanted.ultrawide, graphics.active.vsync, wanted.show_fps);
         }
     }
     requested_graphics.reset();
@@ -2357,7 +2407,7 @@ void update_pad() {
     if (ww > 0 && wh > 0 && (SDL_GetWindowFlags(win) & SDL_WINDOW_MOUSE_FOCUS)) {
         // -1..1 spans the picture as present() shows it, so that the game's
         // cursor lands under the mouse
-        Rect r = picture_rect((float)ww, (float)wh, graphics.active.widescreen);
+        Rect r = picture_rect((float)ww, (float)wh, picture_aspect);
         p.x = (mx - r.x) / r.w * 2 - 1;
         p.y = (my - r.y) / r.h * 2 - 1;
         p.pointer = p.x >= -1 && p.x <= 1 && p.y >= -1 && p.y <= 1;
@@ -2571,11 +2621,11 @@ void present(bool native_tick, bool paced, bool repeat = false) {
     SDL_GetWindowSizeInPixels(win, &ww, &wh);
     if (ww <= 0 || wh <= 0) return;
     const bool held = settings_state == Settings::Open;
-    const bool wide = held ? settings_wide : graphics.active.widescreen;
-    Rect r = picture_rect((float)ww, (float)wh, wide);
+    const float aspect = held ? settings_aspect : picture_aspect;
+    Rect r = picture_rect((float)ww, (float)wh, aspect);
     Rect menu_rect = r;
-    if (wide) {
-        menu_rect.w = r.w * original_width_in_wide;
+    if (aspect > original_aspect) {
+        menu_rect.w = r.w * original_aspect / aspect;
         menu_rect.x += (r.w - menu_rect.w) / 2;
     }
     // Enough pixels for Retina text. The same small texture is reused between edits.
@@ -2809,7 +2859,7 @@ PictureSize video_picture_size(const GraphicsSettings& draft) {
     if (draft == graphics.active && displayed_picture.internal_w) return displayed_picture;
     int w = 0, h = 0;
     SDL_GetWindowSizeInPixels(win, &w, &h);
-    const auto r = picture_rect(float(w), float(h), draft.widescreen);
+    const auto r = picture_rect(float(w), float(h), screen_aspect(draft, float(w), float(h)));
     const auto scale = render_scale(draft);
     return {int(std::lround(scanout_w * scale.x)), int(std::lround(scanout_h * scale.y)),
             int(std::lround(r.w)), int(std::lround(r.h))};
@@ -3047,7 +3097,8 @@ void video_run(const char* title) {
     // 720 lines at the screen's shape unless --window says otherwise;
     // fullscreen is SDL's borderless one at the desktop's mode: the other
     // windows stay, and the picture keeps its shape with bars at the sides
-    int w0 = opt.window_w ? opt.window_w : std::lround(720 * screen_aspect(graphics.active.widescreen));
+    int w0 = opt.window_w ? opt.window_w : std::lround(720 * (!graphics.active.widescreen && !opt.widescreen ? original_aspect
+                                                             : graphics.active.ultrawide ? ultrawide_window : wide_aspect));
     int h0 = opt.window_h ? opt.window_h : 720;
     SDL_WindowFlags wflags = SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE;
     if (paint_overlay) wflags |= SDL_WINDOW_HIGH_PIXEL_DENSITY;
@@ -3081,6 +3132,7 @@ void video_run(const char* title) {
 #endif
     wake = SDL_CreateSemaphore(0);
     load_keys(opt.keys.empty() ? std::string("keys.txt") : opt.keys);
+    picture_aspect = screen_aspect(graphics.active);
     if (paint_overlay) {
         efb_scale = render_scale(graphics.active);
     } else if (opt.scale <= 0) {
@@ -3088,7 +3140,7 @@ void video_run(const char* title) {
         // size: 3 for 1080 or 1440 lines, 2 for 720
         int ww = 0, wh = 0;
         SDL_GetWindowSizeInPixels(win, &ww, &wh);
-        float aspect = screen_aspect(false);
+        float aspect = original_aspect;
         float sh = std::min((float)wh, (float)ww / aspect);
         efb_scale = std::clamp((int)std::ceil(sh / 480 - 0.01f), 1, 4);
     }
@@ -3297,7 +3349,7 @@ void video_run(const char* title) {
         }
         if (settings_state == Settings::Opening && frame_reached) {
             settings_state = Settings::Open;
-            settings_wide = graphics.active.widescreen;
+            settings_aspect = picture_aspect;
             redraw_window = true;
         }
         frame_reached = false;
