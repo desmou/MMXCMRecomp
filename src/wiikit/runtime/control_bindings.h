@@ -76,6 +76,7 @@ struct PromptProfile {
     void load(const Document& document, SDL_Gamepad* gamepad);
     bool input(Style device, const std::string& physical);
     Labels labels() const;
+    Style shown_style() const;   // the style labels() uses: Auto and Original follow the last device
 };
 Action default_face(SDL_Gamepad* pad, SDL_GamepadButton button, bool by_label);
 Style gamepad_style(SDL_Gamepad* pad);

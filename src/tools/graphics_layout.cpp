@@ -174,7 +174,7 @@ void draw_graphics_menu(const GraphicsMenu& menu, GraphicsCanvas& canvas) {
             case GraphicsRow::CameraSpeed: return s.camera_speed == 100 ? t.original : s.camera_speed == 150 ? "1.5×" : "2×";
             case GraphicsRow::Prompts:
                 return menu.prompts == 1 ? game.keyboard : menu.prompts == 2 ? "PlayStation" : menu.prompts == 3 ? "Xbox" :
-                       menu.prompts == 4 ? t.original : "Auto";
+                       menu.prompts == 4 ? t.original : menu.prompts == 5 ? "Switch" : "Auto";
             case GraphicsRow::Controls: return game.edit;
             }
             return {};

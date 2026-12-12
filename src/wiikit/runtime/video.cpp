@@ -453,6 +453,7 @@ GLuint make_texture(int w, int h, int levels, GLenum format) {
 }
 
 bool original_prompts = false;   // what the prompt textures hold now
+controls::Style active_style = controls::Style::Keyboard;   // which pictures the labels are drawn with
 
 void paint_prompt_texture(const Tex& texture, const controls::Labels* previous = nullptr) {
     if (texture.prompts.empty()) return;
@@ -468,7 +469,7 @@ void paint_prompt_texture(const Tex& texture, const controls::Labels* previous =
             continue;
         }
         if (previous && (*previous)[r.action] == active_labels[r.action]) continue;
-        auto badge = controls::render_prompt(active_labels[r.action], r.w*k, r.h*k);
+        auto badge = controls::render_prompt(active_labels[r.action], r.w*k, r.h*k, active_style);
         glTexSubImage2D(GL_TEXTURE_2D, 0, r.x*k, r.y*k, r.w*k, r.h*k, GL_RGBA, GL_UNSIGNED_BYTE, badge.data());
     }
 }
@@ -476,15 +477,18 @@ void paint_prompt_texture(const Tex& texture, const controls::Labels* previous =
 void refresh_prompt_labels() {
     auto labels = prompt_profile.labels();
     const bool original = prompt_profile.override_style == controls::Style::Original;
-    if (labels == active_labels && original == original_prompts) return;
-    const bool all = original != original_prompts;
+    const auto style = prompt_profile.shown_style();
+    // Xbox and Switch share the letters A, B, X and Y but not their pictures.
+    if (labels == active_labels && original == original_prompts && style == active_style) return;
+    const bool all = original != original_prompts || style != active_style;
     original_prompts = original;
+    active_style = style;
     active_labels.swap(labels);
     ++label_revision;
     for (const auto& [id, t] : texs) paint_prompt_texture(t, all ? nullptr : &labels);
     if (std::getenv("WIIKIT_GRAPHICS_TRACE"))
-        rt_log("controls: prompt style %s, A=%s B=%s", controls::style_names[int(prompt_profile.override_style == controls::Style::Auto ?
-               prompt_profile.last : prompt_profile.override_style)], active_labels[controls::A].c_str(), active_labels[controls::B].c_str());
+        rt_log("controls: prompt style %s, A=%s B=%s", controls::style_names[int(original ? controls::Style::Original : style)],
+               active_labels[controls::A].c_str(), active_labels[controls::B].c_str());
 }
 
 void ensure_tex(Tex& t, int w, int h, int levels) {

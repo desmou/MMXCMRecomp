@@ -656,8 +656,8 @@ LRESULT CALLBACK window_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                         544, 42);
 
             view::label(Page::Controls,
-                        L"Bind an input or add an alternate. Choose keyboard, PlayStation or Xbox prompts, adjust "
-                        L"the stick dead zone, and invert the camera.",
+                        L"Bind an input or add an alternate. Choose keyboard, Xbox, PlayStation or Switch "
+                        L"prompts, adjust the stick dead zone, and invert the camera.",
                         376, 259, 544, 62);
             controls_button = view::button(Page::Controls, L"Edit bindings…", 108, 375, 331, 240, 44);
             controls_hint = view::label(Page::Controls, L"", 376, 397, 543, 56);

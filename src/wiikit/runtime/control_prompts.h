@@ -11,8 +11,9 @@ enum Action {
     StickUp, StickDown, StickLeft, StickRight, CUp, CDown, CLeft, CRight, Count
 };
 // Original leaves the game's own button pictures alone; text prompts then follow the last device, as in Auto.
-enum class Style { Auto, Keyboard, PlayStation, Xbox, Original };
-inline constexpr const char* style_names[] = {"Auto", "Keyboard", "PlayStation", "Xbox", "Original"};
+// The keys file stores the name, so new styles go at the end.
+enum class Style { Auto, Keyboard, PlayStation, Xbox, Original, Switch };
+inline constexpr const char* style_names[] = {"Auto", "Keyboard", "PlayStation", "Xbox", "Original", "Switch"};
 using Labels = std::array<std::string, Count>;
 struct PromptRect {
     int x, y, w, h;
@@ -23,5 +24,6 @@ using AtlasLookup = std::span<const PromptRect> (*)(uint64_t content, int width,
 const Labels& prompt_labels();
 uint64_t prompt_revision();
 bool invert_camera();
-std::vector<uint8_t> render_prompt(const std::string& label, int width, int height);
+// Xbox, PlayStation and Switch labels with a picture are drawn as that picture; others as a text badge.
+std::vector<uint8_t> render_prompt(const std::string& label, int width, int height, Style style = Style::Keyboard);
 }

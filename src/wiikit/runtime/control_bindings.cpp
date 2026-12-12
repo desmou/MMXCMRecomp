@@ -237,6 +237,8 @@ Action default_face(SDL_Gamepad* pad, SDL_GamepadButton button, bool by_label) {
 Style gamepad_style(SDL_Gamepad* pad) {
     switch (SDL_GetGamepadType(pad)) {
     case SDL_GAMEPAD_TYPE_PS3: case SDL_GAMEPAD_TYPE_PS4: case SDL_GAMEPAD_TYPE_PS5: return Style::PlayStation;
+    case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_PRO: case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_LEFT:
+    case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT: case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_PAIR: return Style::Switch;
     default: return Style::Xbox;
     }
 }
@@ -284,16 +286,20 @@ bool PromptProfile::input(Style device, const std::string& physical) {
     if (used && last != device) { last = device; changed = true; }
     return changed;
 }
+Style PromptProfile::shown_style() const {
+    return override_style == Style::Auto || override_style == Style::Original ? last : override_style;
+}
 Labels PromptProfile::labels() const {
     Labels result;
-    const auto style = override_style == Style::Auto || override_style == Style::Original ? last : override_style;
+    const auto style = shown_style();
     const auto& rows = style == Style::Keyboard ? keys : pad;
-    static constexpr struct { const char *source, *ps, *xbox; } buttons[] = {
-        {"South","×","A"},{"East","○","B"},{"West","□","X"},{"North","△","Y"},
-        {"Left shoulder","L1","LB"},{"Right shoulder","R1","RB"},{"Left trigger","L2","LT"},{"Right trigger","R2","RT"},
-        {"Left stick click","L3","LS"},{"Right stick click","R3","RS"},{"Start","Options","Menu"},
-        {"Back","Share","View"},{"Guide","PS","Xbox"},{"D-pad up","↑","↑"},{"D-pad down","↓","↓"},
-        {"D-pad left","←","←"},{"D-pad right","→","→"}
+    // SDL names face buttons by position. A Nintendo pad has B at the bottom and A on the right.
+    static constexpr struct { const char *source, *ps, *xbox, *nintendo; } buttons[] = {
+        {"South","×","A","B"},{"East","○","B","A"},{"West","□","X","Y"},{"North","△","Y","X"},
+        {"Left shoulder","L1","LB","L"},{"Right shoulder","R1","RB","R"},{"Left trigger","L2","LT","ZL"},
+        {"Right trigger","R2","RT","ZR"},{"Left stick click","L3","LS","LS"},{"Right stick click","R3","RS","RS"},
+        {"Start","Options","Menu","+"},{"Back","Share","View","-"},{"Guide","PS","Xbox","Home"},
+        {"D-pad up","↑","↑","↑"},{"D-pad down","↓","↓","↓"},{"D-pad left","←","←","←"},{"D-pad right","→","→","→"}
     };
     for (int i = 0; i < Count; ++i) {
         auto& label = result[i];
@@ -304,7 +310,8 @@ Labels PromptProfile::labels() const {
             if (label == "Right Ctrl") label = "RCtrl";
             continue;
         }
-        for (auto& b : buttons) if (label == b.source) { label = style == Style::PlayStation ? b.ps : b.xbox; break; }
+        for (auto& b : buttons)
+            if (label == b.source) { label = style == Style::PlayStation ? b.ps : style == Style::Switch ? b.nintendo : b.xbox; break; }
         for (auto [prefix, replacement] : {std::pair{"Left stick ", "LS "}, std::pair{"Right stick ", "RS "}})
             if (label.starts_with(prefix)) label.replace(0, std::char_traits<char>::length(prefix), replacement);
     }

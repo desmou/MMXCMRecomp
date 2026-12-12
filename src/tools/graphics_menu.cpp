@@ -115,7 +115,7 @@ bool edit_page(GraphicsMenu& menu, bool& applied, uint16_t pressed, uint16_t rep
         case GraphicsRow::Peak: draft.peak_nits = cycle(draft.peak_nits, peak_levels, step); break;
         case GraphicsRow::Difficulty: menu.difficulty = cycle(menu.difficulty, std::array{0, 1, 2}, step); break;
         case GraphicsRow::CameraSpeed: draft.camera_speed = cycle(draft.camera_speed, camera_speeds, step); break;
-        case GraphicsRow::Prompts: menu.prompts = cycle(menu.prompts, std::array{0, 1, 3, 2, 4}, step); break;   // Auto, Keyboard, Xbox, PlayStation, Original
+        case GraphicsRow::Prompts: menu.prompts = cycle(menu.prompts, std::array{0, 1, 3, 2, 5, 4}, step); break;   // Auto, Keyboard, Xbox, PlayStation, Switch, Original
         case GraphicsRow::Controls: break;
         }
         applied = false;

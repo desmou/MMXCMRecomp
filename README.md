@@ -1,12 +1,12 @@
 # Command Mission Recomp
 
 [![GitHub stars](https://img.shields.io/github/stars/desmou/MMXCMRecomp?style=flat)](https://github.com/desmou/MMXCMRecomp)
-[![Windows preview 0.1.4](https://img.shields.io/badge/Windows_preview-v0.1.4-blue)](https://github.com/desmou/MMXCMRecomp/releases/tag/v0.1.4)
+[![Windows preview 0.1.5](https://img.shields.io/badge/Windows_preview-v0.1.5-blue)](https://github.com/desmou/MMXCMRecomp/releases/tag/v0.1.5)
 [![GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-blue)](LICENSE)
 
 <a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
-**Mega Man X: Command Mission** for GameCube runs natively on PC using a copy you build from your own disc. Windows x64 is the only supported platform for this preview. [Download the Windows launcher](https://github.com/desmou/MMXCMRecomp/releases/download/v0.1.4/Command-Mission-Recomp-Windows-x64.exe) · [0.1.4 release notes](release/notes-0.1.4.md)
+**Mega Man X: Command Mission** for GameCube runs natively on PC using a copy you build from your own disc. Windows x64 is the only supported platform for this preview. [Download the Windows launcher](https://github.com/desmou/MMXCMRecomp/releases/download/v0.1.5/Command-Mission-Recomp-Windows-x64.exe) · [0.1.5 release notes](release/notes-0.1.5.md)
 
 > **European GameCube disc required.** Use revision zero, disc ID `GXRP08`, in RVZ, ISO, raw GCM or GCZ format. The disc includes English, French and German. The launcher opens RVZ directly.
 
@@ -97,7 +97,7 @@ During play, **Esc** pauses the game and offers Resume, Quit, Controls, Graphics
 
 Choose **Controls → Edit bindings…** in the launcher after setup, or **Esc → Controls** or the settings page's **Game** tab during play. Select **Keyboard and mouse** or **Controller**, choose a GameCube control, click **Bind** and press the input you want. For a stick direction, move the stick that way. **Add** keeps an alternate binding, **Clear** removes the row’s bindings, and **Save** applies your changes.
 
-In **Auto**, battle and menu prompts follow the last device used. You can also select Keyboard, PlayStation or Xbox prompts, or **Original** to keep the game’s own GameCube button pictures. The same choice is **Button prompts** on the settings page’s **Game** tab. The editor also adjusts the radial stick dead zone and inverts the horizontal camera.
+In **Auto**, battle and menu prompts follow the last device used: Xbox pictures for most controllers, PlayStation shapes for PlayStation controllers and Nintendo letters for Switch controllers. You can also select Keyboard, Xbox, PlayStation or Switch prompts, or **Original** to keep the game’s own GameCube button pictures. With **Switch**, A is the right-hand face button and B the bottom one, as on a Switch controller. The same choice is **Button prompts** on the settings page’s **Game** tab. The editor also adjusts the radial stick dead zone and inverts the horizontal camera.
 
 ## Difficulty
 
