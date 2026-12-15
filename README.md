@@ -1,12 +1,12 @@
 # Command Mission Recomp
 
 [![GitHub stars](https://img.shields.io/github/stars/desmou/MMXCMRecomp?style=flat)](https://github.com/desmou/MMXCMRecomp)
-[![Windows preview 0.1.6](https://img.shields.io/badge/Windows_preview-v0.1.6-blue)](https://github.com/desmou/MMXCMRecomp/releases/tag/v0.1.6)
+[![Windows preview 0.1.7](https://img.shields.io/badge/Windows_preview-v0.1.7-blue)](https://github.com/desmou/MMXCMRecomp/releases/tag/v0.1.7)
 [![GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-blue)](LICENSE)
 
 <a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
-**Mega Man X: Command Mission** for GameCube runs natively on PC using a copy you build from your own disc. Windows x64 is the only supported platform for this preview. [Download the Windows launcher](https://github.com/desmou/MMXCMRecomp/releases/download/v0.1.6/Command-Mission-Recomp-Windows-x64.exe) · [0.1.6 release notes](release/notes-0.1.6.md)
+**Mega Man X: Command Mission** for GameCube runs natively on PC using a copy you build from your own disc. Windows x64 is the only supported platform for this preview. [Download the Windows launcher](https://github.com/desmou/MMXCMRecomp/releases/download/v0.1.7/Command-Mission-Recomp-Windows-x64.exe) · [0.1.7 release notes](release/notes-0.1.7.md)
 
 > **European GameCube disc required.** Use revision zero, disc ID `GXRP08`, in RVZ, ISO, raw GCM or GCZ format. The disc includes English, French and German. The launcher opens RVZ directly.
 
@@ -127,7 +127,7 @@ name=Example Icons
 
 ## Known limitations
 
-Physical Windows testing covered setup, upgrades, the first battle and X’s Charge Shot. A complete Windows campaign playthrough, hands-on controller testing, moving between physical HDR and SDR monitors, and optional postgame completion remain open. The 60 Hz video mode has been checked from the title screen through the opening and the first battle; longer play in it remains open. Interpolated frames on 2D screens have been checked on the title screen, dialogue, the Camp menu, the map, the first battle and its results screen; other screens remain open. Ultrawide has been checked at 21:9 and 32:9 from the opening through dialogue and the first battle; other scenes and physical ultrawide monitors remain open. If a scene misbehaves, the disc’s [original 50 Hz mode](#if-something-goes-wrong) remains available.
+Physical Windows testing covered setup, upgrades, the first battle and X’s Charge Shot. A complete Windows campaign playthrough, hands-on controller testing, moving between physical HDR and SDR monitors, and optional postgame completion remain open. The 60 Hz video mode has been checked from the title screen through the opening and the first battle; longer play in it remains open. Interpolated frames on 2D screens have been checked on the title screen, dialogue, the Camp menu, the map, the first battle and its results screen; other screens remain open. Interpolated 3D frames during camera moves have been checked in the opening cutscene and the first field; other areas remain open. Ultrawide has been checked at 21:9 and 32:9 from the opening through dialogue and the first battle; other scenes and physical ultrawide monitors remain open. If a scene misbehaves, the disc’s [original 50 Hz mode](#if-something-goes-wrong) remains available.
 
 ## Building from source
 
