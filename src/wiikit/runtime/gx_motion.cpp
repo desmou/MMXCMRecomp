@@ -1,6 +1,7 @@
 #include "gx_motion.h"
 #include "video.h"
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <cmath>
 #include <cstring>
@@ -9,24 +10,55 @@
 
 namespace {
 void hash_word(uint64_t& hash, uint32_t w) { hash = (hash ^ w) * 1099511628211ull; }
+// A plane is judged by 7 of its vertices, scenery by up to 17.
+size_t samples(const GxPose& pose) { return pose.flat ? 6 : std::min<size_t>(pose.vertices.size() - 1, 16); }
+const GxClip& sample(const GxPose& pose, size_t k) {
+    const size_t n = samples(pose);
+    return pose.vertices[n ? k * (pose.vertices.size() - 1) / n : 0];
+}
+// Scenery none of whose samples are near the screen and in front of the camera in both frames.
+constexpr float unseen = -1;
+// How far a pose moved on the screen: the largest change in a sample's position or depth. A point beside or behind
+// the camera moves far across the screen while the camera barely turns, so scenery is measured only by samples near
+// the screen in both frames. A plane off the screen counts as a jump.
 float displacement(const GxPose& a, const GxPose& b) {
     if (a.vertices.size() != b.vertices.size()) return std::numeric_limits<float>::infinity();
     float worst = 0;
     bool visible = false;
-    const size_t last = a.vertices.size() - 1;
-    for (size_t k = 0; k <= 6; ++k) {
-        const auto& p = a.vertices[k * last / 6];
-        const auto& q = b.vertices[k * last / 6];
+    for (size_t k = 0; k <= samples(a); ++k) {
+        const auto& p = sample(a, k);
+        const auto& q = sample(b, k);
         if (p.w < 0.01f && q.w < 0.01f) continue;
-        if (p.w < 0.01f || q.w < 0.01f) return 1;
-        float x = q.x / q.w, y = q.y / q.w;
-        visible |= std::fabs(x) < 1.5f && std::fabs(y) < 1.5f;
-        const float delta = std::max({std::fabs(x - p.x / p.w), std::fabs(y - p.y / p.w),
-                                      std::fabs(p.w - q.w) / std::max(p.w, q.w)});
+        if (p.w < 0.01f || q.w < 0.01f) {
+            if (a.flat) return 1;
+            continue;
+        }
+        const float px = p.x / p.w, py = p.y / p.w, x = q.x / q.w, y = q.y / q.w;
+        const bool on_screen = std::fabs(x) < 1.5f && std::fabs(y) < 1.5f;
+        if (!a.flat && !(on_screen && std::fabs(px) < 1.5f && std::fabs(py) < 1.5f)) continue;
+        visible |= on_screen;
+        const float delta = std::max({std::fabs(x - px), std::fabs(y - py), std::fabs(p.w - q.w) / std::max(p.w, q.w)});
         if (!std::isfinite(delta)) return 1;
         worst = std::max(worst, delta);
     }
-    return visible ? worst : 1;
+    if (visible) return worst;
+    return a.flat ? 1 : unseen;
+}
+// The median turn of a pose's samples as seen from the camera, in radians. It stays small for points beside or behind
+// the camera while the camera pans, and grows when the camera cuts to another view.
+float turn(const GxPose& a, const GxPose& b) {
+    std::array<float, 17> angles;
+    size_t n = 0;
+    for (size_t k = 0; k <= samples(a); ++k) {
+        const auto& p = sample(a, k);
+        const auto& q = sample(b, k);
+        const float lengths = std::hypot(p.x, p.y, p.w) * std::hypot(q.x, q.y, q.w);
+        if (!(lengths > 0) || !std::isfinite(lengths)) continue;
+        angles[n++] = std::acos(std::clamp((p.x * q.x + p.y * q.y + p.w * q.w) / lengths, -1.f, 1.f));
+    }
+    if (!n) return std::numeric_limits<float>::infinity();
+    std::nth_element(angles.begin(), angles.begin() + n / 2, angles.begin() + n);
+    return angles[n / 2];
 }
 }
 
@@ -130,6 +162,9 @@ bool gx_match_poses(const std::vector<GxPose>& previous, std::vector<GxPose>& cu
         matched[1] += run.count;
         moving[1] |= distance > 0.00003f;
     }
+    // Scenery seen in both frames decides whether the camera kept going: most of it is found nearby again.
+    size_t checked = 0, kept = 0;
+    std::vector<size_t> waiting;
     for (size_t index = 0; index < current.size(); ++index) {
         auto& pose = current[index];
         if (pose.vertices.empty()) continue;
@@ -138,15 +173,46 @@ bool gx_match_poses(const std::vector<GxPose>& previous, std::vector<GxPose>& cu
         auto [first, last] = candidates.equal_range(pose.mesh);
         auto best = last;
         float distance = 0.32f; // larger jumps snap, including teleports and cut cameras
+        bool seen = false;
         for (auto it = first; it != last; ++it) {
             float d = displacement(previous[it->second], pose);
-            if (d < distance) { best = it; distance = d; }
+            seen |= d >= 0;
+            if (d >= 0 && d < distance) { best = it; distance = d; }
         }
+        if (!pose.flat && seen) { ++checked; kept += best != last; }
         if (best != last) {
             pose.previous = static_cast<int>(best->second);
             candidates.erase(best);
             ++matched[pose.flat];
             moving[pose.flat] |= distance > 0.00003f;
+        } else if (!pose.flat && first != last) {
+            waiting.push_back(index);
+        }
+    }
+    // While the camera keeps going, large scenery close to it can turn quickly across the screen or have no sample
+    // near the screen. Each such draw pairs with the draw of the same mesh at the same place in the previous frame's
+    // order, provided the view from the camera turned only a little. Small quads, such as particles, are left alone.
+    if (!waiting.empty() && checked && kept * 2 >= checked) {
+        std::unordered_map<uint64_t, std::vector<size_t>> before, after;
+        for (size_t i = 0; i < previous.size(); ++i)
+            if (!previous[i].flat && !previous[i].vertices.empty() && !previous_member[i]) before[previous[i].mesh].push_back(i);
+        for (size_t i = 0; i < current.size(); ++i)
+            if (!current[i].flat && !current[i].vertices.empty() && !current_member[i]) after[current[i].mesh].push_back(i);
+        for (size_t index : waiting) {
+            auto& pose = current[index];
+            const auto& order = after[pose.mesh];
+            const auto& earlier = before[pose.mesh];
+            if (order.size() != earlier.size()) continue;
+            const size_t match = earlier[std::find(order.begin(), order.end(), index) - order.begin()];
+            auto [first, last] = candidates.equal_range(pose.mesh);
+            auto it = std::find_if(first, last, [&](const auto& item) { return item.second == match; });
+            if (it == last) continue;
+            const float d = displacement(previous[match], pose);
+            if (!(d < 0 ? turn(previous[match], pose) < 0.35f : d < 1 && pose.vertices.size() > 4)) continue;
+            pose.previous = static_cast<int>(match);
+            candidates.erase(it);
+            ++matched[0];
+            moving[0] |= d > 0.00003f;
         }
     }
     // A different room or camera can reuse a handful of materials, and a different menu a handful

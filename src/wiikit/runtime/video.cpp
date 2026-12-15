@@ -1276,21 +1276,20 @@ bool full_width_overlay(const uint8_t* piece, int viewport_offset) {
     return false;
 }
 
-// A plain quad flat to the screen in the 3D view that covers the whole 4:3 frame: the tint behind a
-// close-up in dialogue. The game makes it only a little wider than 16:9, so a wider picture
-// draws it across its full width rather than narrowed with the scene.
-bool screen_tint(const uint8_t* piece) {
+// A quad flat to the screen in the 3D view, as tall as the frame and reaching a side of it: the
+// tint behind a close-up in dialogue, or the static over a character speaking by hologram, which
+// the depth test keeps to the character. The game makes the tint a little wider than 16:9 and
+// the static reach just the edge of 4:3, so a wider picture draws each out to its own edges
+// rather than narrowed with the scene. Returns the horizontal scale that does so, or 0 for any
+// other draw.
+float screen_overlay_scale(const uint8_t* piece) {
     const uint32_t maps = used_maps();
-    for (int m = 0; m < 8; ++m) {
-        if (!(maps & (1u << m))) continue;
-        if (map_src[m] >> 32) return false;
-        auto texture = texs.find(uint32_t(map_src[m]));
-        if (texture == texs.end() || !texture->second.white) return false;
-    }
+    for (int m = 0; m < 8; ++m)
+        if ((maps & (1u << m)) && (map_src[m] >> 32)) return 0;
     uint32_t count;
     std::memcpy(&count, piece, sizeof count);
-    if (count != 4) return false;
-    float left = 0, right = 0, depth = 0;
+    if (count != 4) return 0;
+    float left = 0, right = 0, bottom = 0, top = 0, depth = 0;
     for (uint32_t i = 0; i < count; ++i) {
         GVtx v;
         std::memcpy(&v, piece + sizeof count + i * sizeof v, sizeof v);
@@ -1298,13 +1297,16 @@ bool screen_tint(const uint8_t* piece) {
         float eye[3];
         for (int r = 0; r < 3; ++r)
             eye[r] = fx(m + r * 4) * v.pos[0] + fx(m + r * 4 + 1) * v.pos[1] + fx(m + r * 4 + 2) * v.pos[2] + fx(m + r * 4 + 3);
-        if (eye[2] >= 0 || (i && std::fabs(eye[2] - depth) > std::fabs(depth) * 1e-3f)) return false;
+        if (eye[2] >= 0 || (i && std::fabs(eye[2] - depth) > std::fabs(depth) * 1e-3f)) return 0;
         depth = eye[2];
         const float x = (fx(0x1020) * eye[0] + fx(0x1021) * eye[2]) / -eye[2];
-        left = std::min(left, x);
-        right = std::max(right, x);
+        const float y = (fx(0x1022) * eye[1] + fx(0x1023) * eye[2]) / -eye[2];
+        left = std::min(left, x); right = std::max(right, x);
+        bottom = std::min(bottom, y); top = std::max(top, y);
     }
-    return left <= -1 && right >= 1;
+    const float reach = std::max(-left, right);
+    if (reach < .99f || bottom > -.99f || top < .99f) return 0;
+    return 1 / std::min(reach, 1.f);
 }
 
 // A VC_DRAW's pieces (each n, then n vertices), drawn with one call.
@@ -1357,7 +1359,8 @@ void draw(uint8_t prim, uint8_t vflags, const uint8_t* pieces, uint32_t npieces,
     auto& uniforms = vertex_uniforms.at(prog);
     // Wider than 4:3, the 3D view widens and the HUD keeps its own shape in the middle.
     const float original_width = original_aspect / picture_aspect;
-    const float x_scale = wide && scene_view && !(prim == 0x80 && npieces == 1 && screen_tint(pieces)) ? original_width : 1.f;
+    const float overlay = wide && scene_view && prim == 0x80 && npieces == 1 ? screen_overlay_scale(pieces) : 0.f;
+    const float x_scale = wide && scene_view ? (overlay ? overlay : original_width) : 1.f;
     if (x_scale != uniforms.x_scale) {
         glProgramUniform1f(prog, uniforms.projection, x_scale);
         uniforms.x_scale = x_scale;
