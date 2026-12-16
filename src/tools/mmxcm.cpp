@@ -11,8 +11,12 @@
 #include "graphics_menu.h"
 #include "difficulty.h"
 #include <algorithm>
+#ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#else
+#include <time.h>
+#endif
 void install_radar();
 
 namespace {
@@ -34,10 +38,16 @@ void sound_init(PPCContext& c) {
 }
 
 uint64_t audio_thread_ns() {
+#ifdef _WIN32
     FILETIME start, end, kernel, user;
     if (!GetThreadTimes(GetCurrentThread(), &start, &end, &kernel, &user)) return 0;
     auto ticks = [](FILETIME t) { return (uint64_t(t.dwHighDateTime) << 32) | t.dwLowDateTime; };
     return (ticks(kernel) + ticks(user)) * 100;
+#else
+    timespec cpu;
+    if (clock_gettime(CLOCK_THREAD_CPUTIME_ID, &cpu)) return 0;
+    return uint64_t(cpu.tv_sec) * 1000000000u + uint64_t(cpu.tv_nsec);
+#endif
 }
 
 PPCFunc original_audio_dma, original_dsp_resume, original_start_delay;

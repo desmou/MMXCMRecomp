@@ -2363,6 +2363,15 @@ void update_pad() {
     bool alt = SDL_GetModState() & SDL_KMOD_ALT;           // Alt+Enter is fullscreen, nothing else
     float mx = 0, my = 0;
     SDL_MouseButtonFlags mb = SDL_GetMouseState(&mx, &my);
+#ifndef _WIN32
+    // SDL's key and button state is global. Another window of the game's own (the
+    // Treasure Radar on Linux) keeps the keys and clicks meant for it.
+    if (SDL_Window* focus = SDL_GetKeyboardFocus(); focus && focus != win) {
+        static const bool no_keys[SDL_SCANCODE_COUNT] = {};
+        ks = no_keys;
+    }
+    if (SDL_Window* focus = SDL_GetMouseFocus(); focus && focus != win) mb = 0;
+#endif
     // the mouse's speed, in window heights a second over the last 40 ms or so;
     // a drag counts from kDragSpeed, and lasts kDragHold after it slows
     // down, so that a quick flick still gives the game a few samples

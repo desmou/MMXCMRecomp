@@ -1,7 +1,7 @@
 // wiikit runtime — the OpenGL core functions the renderer uses, loaded
 // through SDL (video.cpp defines them and gl_load fills them in).
 #pragma once
-#ifdef _WIN32
+#if defined(_WIN32) || defined(__linux__)
 #define WIIKIT_GL41 1
 #define SDL_OPENGL_1_NO_PROTOTYPES
 #define SDL_OPENGL_1_FUNCTION_TYPEDEFS

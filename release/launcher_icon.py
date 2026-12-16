@@ -73,3 +73,14 @@ def windows_icon(render=rgba):
         header.extend(struct.pack('<BBBBHHII', dim, dim, 0, 0, 1, 32, len(image), position))
         position += len(image)
     return bytes(header) + b''.join(images.values()), images
+
+
+def png(size):
+    """The icon as a PNG file: the Linux archive's icon.png, which the launcher puts in the applications menu."""
+    import zlib
+    pixels = rgba(size)
+    rows = b''.join(b'\0' + pixels[y*4*size:(y+1)*4*size] for y in range(size))
+    def chunk(kind, data):
+        return struct.pack('>I', len(data)) + kind + data + struct.pack('>I', zlib.crc32(kind + data))
+    return (b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', size, size, 8, 6, 0, 0, 0))
+            + chunk(b'IDAT', zlib.compress(rows, 9)) + chunk(b'IEND', b''))

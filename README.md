@@ -6,7 +6,7 @@
 
 <a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
-**Mega Man X: Command Mission** for GameCube runs natively on PC using a copy you build from your own disc. Windows x64 is the only supported platform for this preview. [Download the Windows launcher](https://github.com/desmou/MMXCMRecomp/releases/download/v0.1.7/Command-Mission-Recomp-Windows-x64.exe) · [0.1.7 release notes](release/notes-0.1.7.md)
+**Mega Man X: Command Mission** for GameCube runs natively on PC using a copy you build from your own disc. Windows x64 is the supported platform for this preview; an experimental [Linux version](#linux) builds the game with your distribution’s own compiler. [Download the Windows launcher](https://github.com/desmou/MMXCMRecomp/releases/download/v0.1.7/Command-Mission-Recomp-Windows-x64.exe) · [0.1.7 release notes](release/notes-0.1.7.md)
 
 > **European GameCube disc required.** Use revision zero, disc ID `GXRP08`, in RVZ, ISO, raw GCM or GCZ format. The disc includes English, French and German. The launcher opens RVZ directly.
 
@@ -56,6 +56,27 @@ Choose your language and press **Play**. The installed game can run offline. Sav
 - If 3D scenes run at about 30 frames per second, the graphics card is falling behind. Press **F1** and choose a lower resolution or antialiasing level.
 - If a scene misbehaves, the disc’s original 50 Hz mode may get you past it. Close the game and open `graphics.cfg` with Notepad. It is in your [player data folder](#saves-and-removal), or in `recompdata` for RecompLauncher. Add the line `sixty_hz 0` at the end and save. If the file is missing, apply a change in **Options → Graphics…** first. Delete the line to return to 60 Hz, and please report the scene.
 
+### Linux
+
+The Linux version is experimental. It has no window of its own: you set it up and start it from a terminal or the applications menu. It needs an Intel or AMD x64 PC with an OpenGL 4.1 driver, about 5 GB free beyond your disc image, internet for the first setup, and these packages:
+
+| Distribution | Install command |
+| --- | --- |
+| Ubuntu 24.04, Debian 13 | `sudo apt install clang cmake ninja-build pkg-config curl libfreetype-dev libfontconfig-dev libx11-dev libxext-dev libxcursor-dev libxi-dev libxfixes-dev libxrandr-dev libxss-dev libwayland-dev libxkbcommon-dev libdecor-0-dev libpulse-dev libasound2-dev libudev-dev libdbus-1-dev` |
+| Fedora | `sudo dnf install clang cmake ninja-build pkgconf curl freetype-devel fontconfig-devel libX11-devel libXext-devel libXcursor-devel libXi-devel libXfixes-devel libXrandr-devel libXScrnSaver-devel wayland-devel libxkbcommon-devel libdecor-devel pulseaudio-libs-devel alsa-lib-devel systemd-devel dbus-devel` |
+| Arch | `sudo pacman -S --needed clang cmake ninja pkgconf curl freetype2 fontconfig libx11 libxext libxcursor libxi libxfixes libxrandr libxss wayland libxkbcommon libdecor libpulse alsa-lib systemd-libs dbus` |
+
+The compiler must be clang 18 or newer, or GCC 13 or newer; Ubuntu 22.04 and Debian 12 need clang-18 from apt.llvm.org. Setup downloads its own Python 3.14 and the SDL3 source, checks both against pinned SHA-256 values and keeps them in `~/.cache/command-mission-recomp`. SDL3 then uses the X11 or Wayland, audio and controller support whose packages are installed. Unpack **Command-Mission-Recomp-vX.Y.Z-Linux-x64.tar.gz** and run, in the unpacked folder:
+
+```sh
+./command-mission-recomp setup ~/Games/Mega-Man-X-Command-Mission-Europe.rvz
+./command-mission-recomp
+```
+
+Setup checks the disc as on Windows, lists any missing package with the command that installs it, builds the game, runs it for 15 seconds without a window to check it, and adds **Command Mission Recomp** to the applications menu. `--portable` keeps the game and saves in a `Data` folder beside the launcher instead of `~/.local/share/command-mission-recomp`. `./command-mission-recomp help` lists the other commands. Play takes the same display options as RecompLauncher, such as `--fullscreen`, `--language=fr` or `--aspect=16:9`. After an update, Play builds the game again from the files the previous installation kept, without asking for the disc.
+
+On Linux, HDR output, the bindings editor and the texture pack manager are not available yet. Edit `keys.txt` to change the controls (`./command-mission-recomp keys` opens it). The Treasure Radar opens in a window of its own; with it focused, **A**, **B**, **L** and **R** on the keyboard press its buttons.
+
 ### Updating
 
 From version 0.1.4 the standalone launcher updates itself. It checks once a day, or when you click **Build & updates → Check for Updates…**, shows the release notes, and downloads and installs the new launcher after verifying it against the project’s update key. Then click **Update Game**. Your verified disc files, saves, bindings and graphics preferences are kept. Clear **Check automatically** to turn the daily check off.
@@ -68,6 +89,7 @@ From 0.1.3 or older, update by hand once: close the game and old launcher, open 
 | --- | --- |
 | Standard | `%APPDATA%\Mega Man X Command Mission\` |
 | Portable | `Data\` inside the chosen installation folder |
+| Linux | `~/.local/share/command-mission-recomp/`, or `Data/` beside a portable launcher |
 
 With the game and launcher closed, back up `Memory Cards\GXRP08.raw`, `keys.txt`, `graphics.cfg` and any custom texture packs. To move a Portable installation, move the whole folder and reopen **Command Mission Recomp.exe**. To uninstall it, back up `Data` outside that folder first. For Standard, remove the dedicated install folder and its Start menu shortcut. Your account retains the player data. If you used a shared folder, remove only the project’s files.
 
@@ -82,7 +104,7 @@ The game runs in the European disc’s own 60 Hz mode. It draws 60 frames per se
 - **Render scale** offers 100%, 150% and 200% per dimension. The menu shows internal and output dimensions and lets you choose area averaging or bilinear downsampling.
 - **Antialiasing** offers up to 8× MSAA at supported resolutions. If the GPU cannot allocate the selected targets, the game uses a lower sample count. Anisotropic filtering reaches 16× on supported hardware.
 - **Frame-time graph** shows game-frame intervals in green and interpolated presentation intervals in amber. The FPS counter counts every picture shown, including interpolated and repeated ones.
-- **HDR output** uses the display’s HDR mode. Enable HDR in Windows, choose **Auto** in the game and use **Paper white** for ordinary surfaces and text. **Peak brightness** sets the ceiling for luminous effects.
+- **HDR output** (Windows only) uses the display’s HDR mode. Enable HDR in Windows, choose **Auto** in the game and use **Paper white** for ordinary surfaces and text. **Peak brightness** sets the ceiling for luminous effects.
 
 ## Controls
 
@@ -129,6 +151,8 @@ name=Example Icons
 
 Physical Windows testing covered setup, upgrades, the first battle and X’s Charge Shot. A complete Windows campaign playthrough, hands-on controller testing, moving between physical HDR and SDR monitors, and optional postgame completion remain open. The 60 Hz video mode has been checked from the title screen through the opening and the first battle; longer play in it remains open. Interpolated frames on 2D screens have been checked on the title screen, dialogue, the Camp menu, the map, the first battle and its results screen; other screens remain open. Interpolated 3D frames during camera moves have been checked in the opening cutscene and the first field; other areas remain open. Ultrawide has been checked at 21:9 and 32:9 from the opening through dialogue and the first battle; other scenes and physical ultrawide monitors remain open. If a scene misbehaves, the disc’s [original 50 Hz mode](#if-something-goes-wrong) remains available.
 
+The Linux version has been tested on Ubuntu 24.04 under WSL only: setup from an RVZ, the 15-second check, and the opening films and title screen in a window with Mesa’s software OpenGL. Physical Linux PCs, graphics cards and their drivers, other distributions, Wayland sessions, controllers, sound, playing past the opening, the Treasure Radar window and the settings page in the game remain open.
+
 ## Building from source
 
 From a tagged source archive or a clean checkout, run the following in the folder containing `release/` with Python 3.11 or newer on Windows.
@@ -138,6 +162,8 @@ python release/package.py --fetch-windows-tools
 ```
 
 The packager verifies the pinned tool downloads and writes the launcher and `SHA256SUMS` under `dist/`. That launcher opens GitHub Releases for updates. Releases from 0.1.4 are built with the project’s public update key, which enables the in-launcher updater; to reproduce a release EXE byte for byte, add `--public-key VONTJVE/3V0my0qmgxLHhEyWobezfomb6TEiucjE53c=`. Use the official Windows x64 CPython 3.14.8 distribution for reproducible release builds and the tests. Open the resulting EXE and supply your own European disc image to build the game.
+
+On Linux, `python3 release/package.py --linux-only` writes just the Linux archive and needs no compiler. To build the game straight from a checkout, install the [Linux packages](#linux) and run `release/launcher_linux.sh setup <disc>`, or `bash scripts/prepare_linux.sh <disc> --build-root <folder>` for the bare build.
 
 The default launcher uses the project's crystal artwork. To build a launcher with your own artwork, install Pillow 12.0.0 on the build machine and pass `--launcher-art <folder>` to the packager. Supply a square `icon.png` (256 px or larger), a 16:9 `backdrop.jpg`, and a transparent `title-logo.png`. The packager embeds them in the EXE.
 

@@ -3,7 +3,7 @@
   "format": 1,
   "name": "Mega Man X: Command Mission Recomp",
   "repo": "desmou/MMXCMRecomp",
-  "system": {"windows": {"graphics": {"opengl": "4.1"}}},
+  "system": {"windows": {"graphics": {"opengl": "4.1"}}, "linux": {"graphics": {"opengl": "4.1"}}},
   "inputs": [
     {
       "id": "game",
@@ -14,22 +14,20 @@
       "dumps": [{"name": "European revision 0 (uncompressed)", "size": 1459978240, "crc32": "d2c90d02"}]
     }
   ],
-  "start": {"program": ["Command-Mission-Recomp-Windows-x64.exe"], "args": ["--play"]},
+  "start": {"program": ["Command-Mission-Recomp-Windows-x64.exe", "command-mission-recomp"], "args": ["--play"]},
   "prepare": {
-    "program": ["Command-Mission-Recomp-Windows-x64.exe"],
+    "program": ["Command-Mission-Recomp-Windows-x64.exe", "command-mission-recomp"],
     "args": ["--prepare-content", "--game={input:game}"],
     "label": "Download build tools and build the game from your disc",
     "keeps_copy": true,
     "done": [
-      "{data}/Installations/84914f768a9109af/GXRP08/ready",
-      "{data}/Installations/84914f768a9109af/GXRP08/native/wiiboot.exe",
-      "{data}/Installations/84914f768a9109af/GXRP08/native/SDL3.dll",
-      "{data}/Installations/84914f768a9109af/GXRP08/extract/sys/main.dol",
-      "{data}/Installations/84914f768a9109af/GXRP08/generated/symbols.tsv",
-      "{data}/Installations/84914f768a9109af/GXRP08/extract/files/data/rkrpg_1.fst",
-      "{data}/Installations/84914f768a9109af/GXRP08/fonts/dsp_coef.bin",
-      "{data}/Installations/84914f768a9109af/GXRP08/fonts/font_western.bin",
-      "{data}/Installations/84914f768a9109af/GXRP08/fonts/font_japanese.bin"
+      "{data}/Installations/949bede07e794a9f/GXRP08/ready",
+      "{data}/Installations/949bede07e794a9f/GXRP08/extract/sys/main.dol",
+      "{data}/Installations/949bede07e794a9f/GXRP08/generated/symbols.tsv",
+      "{data}/Installations/949bede07e794a9f/GXRP08/extract/files/data/rkrpg_1.fst",
+      "{data}/Installations/949bede07e794a9f/GXRP08/fonts/dsp_coef.bin",
+      "{data}/Installations/949bede07e794a9f/GXRP08/fonts/font_western.bin",
+      "{data}/Installations/949bede07e794a9f/GXRP08/fonts/font_japanese.bin"
     ]
   },
   "saves": ["{data}/Memory Cards/GXRP08.raw", "{data}/keys.txt", "{data}/graphics.cfg"],

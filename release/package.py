@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Build the standalone Windows launcher from reviewed source."""
+"""Build the standalone Windows launcher and the Linux archive from reviewed source."""
 import argparse
+import gzip
 import hashlib
 import io
 import json
@@ -12,6 +13,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import tarfile
 import tempfile
 import zipfile
 import launcher_icon
@@ -21,6 +23,11 @@ ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = "release/public-files.sha256"
 WINDOWS_TOP = "Command Mission Recomp"
 WINDOWS_EXE = "Command-Mission-Recomp-Windows-x64.exe"
+LINUX_DIR = "Command-Mission-Recomp"
+LINUX_LAUNCHER = "command-mission-recomp"
+# The Linux setup worker, which only the Linux archive carries: the installation's folder
+# name (runtime_revision) does not change with it.
+LINUX_SCRIPTS = ("scripts/prepare_linux.sh", "scripts/build_linux.py")
 MODES = {"100644": 0o644, "100755": 0o755}
 
 
@@ -45,6 +52,7 @@ def manifest_entries(data):
                 or (path.suffix not in allowed and path.name not in {"LICENSE", ".gitignore", ".gitattributes"}
                     and name not in {"recomplauncher.json", ".github/workflows/community.yml",
                                      "scripts/prepare_windows.ps1", "scripts/texture_packs.ps1", "release/install_windows.ps1", "tests/windows_install.ps1",
+                                     "scripts/prepare_linux.sh", "release/launcher_linux.sh",
                                      "src/tools/windows.rc",
                                      "src/tools/windows.manifest"})):
             raise ValueError(f"Disallowed release path: {name}")
@@ -273,6 +281,50 @@ def write_archive(target, prefix, files):
                 raise ValueError(f"Archive verification failed: {name}")
 
 
+def linux_files(source, version):
+    """The Linux archive's files below its top folder, with their modes: the launcher, its icon for the
+    applications menu, recomplauncher.json for RecompLauncher (as in the Windows ZIP), and under Source the
+    build's source, the Linux worker and the player's documents."""
+    files = {LINUX_LAUNCHER: (source["release/launcher_linux.sh"], 0o755),
+             "icon.png": (launcher_icon.png(256), 0o644),
+             "recomplauncher.json": (source["recomplauncher.json"], 0o644)}
+    docs = player_documents(version)
+    for name, data in source.items():
+        if runtime_input(name) or name in docs or name in LINUX_SCRIPTS:
+            files["Source/" + name] = (data, 0o755 if name.endswith(".sh") else 0o644)
+    return files
+
+
+def package_names(display):
+    return {"windows-x64": f"Command-Mission-Recomp-v{display}-Windows-x64.zip",
+            "linux-x64": f"Command-Mission-Recomp-v{display}-Linux-x64.tar.gz"}
+
+
+def write_tarball(target, prefix, files):
+    """A gzip tar of `files` (name -> (data, mode)) below `prefix`, the same bytes for the same files."""
+    with open(target, "xb") as raw:
+        with (gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=0) as packed,
+              tarfile.open(fileobj=packed, mode="w", format=tarfile.PAX_FORMAT) as archive):
+            folders = sorted({prefix} | {prefix + "/" + str(parent) for name in files
+                                         for parent in PurePosixPath(name).parents if str(parent) != "."})
+            for folder in folders:
+                item = tarfile.TarInfo(folder)
+                item.type, item.mode, item.mtime = tarfile.DIRTYPE, 0o755, 946684800
+                archive.addfile(item)
+            for name, (data, mode) in sorted(files.items()):
+                item = tarfile.TarInfo(prefix + "/" + name)
+                item.size, item.mode, item.mtime = len(data), mode, 946684800
+                archive.addfile(item, io.BytesIO(data))
+    with tarfile.open(target) as archive:
+        members = {m.name: m for m in archive.getmembers() if m.isfile()}
+        if sorted(members) != sorted(prefix + "/" + name for name in files):
+            raise ValueError("Archive contents differ from the approved file list")
+        for name, (data, mode) in files.items():
+            member = members[prefix + "/" + name]
+            if archive.extractfile(member).read() != data or member.mode != mode:
+                raise ValueError(f"Archive verification failed: {name}")
+
+
 def release_version(source):
     version = source["release/version.txt"].decode().strip()
     match = re.fullmatch(r"([1-9][0-9]{0,8}) ([0-9]+\.[0-9]+\.[0-9]+)", version)
@@ -304,6 +356,8 @@ def main():
     parser.add_argument("--public-key", default="", help="base64 Ed25519 public update key")
     parser.add_argument("--output", type=Path, default=ROOT / "dist")
     parser.add_argument("--check", action="store_true", help="verify reviewed source without building")
+    parser.add_argument("--linux-only", action="store_true",
+                        help="write only the Linux archive, which needs no compiler on the packaging machine")
     args = parser.parse_args()
     source = approved_source(ROOT)
     if (Path(__file__).read_bytes() != source["release/package.py"] or
@@ -315,8 +369,12 @@ def main():
     args.feed_url = update_tools.channel(args.feed_url, args.public_key)
     profile = json.loads(source["recomplauncher.json"])
     region = "{data}/Installations/" + runtime_revision(source)[:16] + "/GXRP08/"
-    if (profile["start"]["program"] != [WINDOWS_EXE] or profile["prepare"]["program"] != [WINDOWS_EXE]
-            or region + "ready" not in profile["prepare"]["done"]):
+    # RecompLauncher runs the first program made for the player's system: the EXE on Windows, the
+    # script on Linux. Its one list of finished files names only what both launchers leave.
+    programs = [WINDOWS_EXE, LINUX_LAUNCHER]
+    if (profile["start"]["program"] != programs or profile["prepare"]["program"] != programs
+            or region + "ready" not in profile["prepare"]["done"]
+            or any(not path.startswith(region) or path.endswith((".exe", ".dll")) for path in profile["prepare"]["done"])):
         raise ValueError("Update the RecompLauncher program or preparation paths for this runtime.")
     artwork = launcher_art(args.launcher_art) if args.launcher_art else None
     if artwork:
@@ -327,6 +385,8 @@ def main():
         return
     if args.fetch_windows_tools and (os.name != "nt" or args.windows_cxx):
         parser.error("--fetch-windows-tools takes the place of --windows-cxx on Windows")
+    if args.linux_only and (args.fetch_windows_tools or args.windows_cxx or args.launcher_art):
+        parser.error("--linux-only builds no Windows launcher")
     out = args.output.resolve()
     out.mkdir(parents=True, exist_ok=True)
     destination = out / version
@@ -338,15 +398,21 @@ def main():
             args.windows_cxx = fetch_windows_tools(args.update_tools, work / "toolchain")
         result = work / "artifacts"
         result.mkdir()
-        # LLVM-MinGW selects the target from the invoked symlink name.
-        compiler = args.windows_cxx.absolute() if args.windows_cxx else None
-        binary = windows_launcher(source, work, compiler, args.update_tools, build, display, args.feed_url,
-                                  args.public_key, artwork)
-        (result / WINDOWS_EXE).write_bytes(binary)
-        catalog_zip = f"Command-Mission-Recomp-v{display}-Windows-x64.zip"
-        write_archive(result / catalog_zip, "", {WINDOWS_EXE: binary, "recomplauncher.json": source["recomplauncher.json"]})
+        written = []
+        if not args.linux_only:
+            # LLVM-MinGW selects the target from the invoked symlink name.
+            compiler = args.windows_cxx.absolute() if args.windows_cxx else None
+            binary = windows_launcher(source, work, compiler, args.update_tools, build, display, args.feed_url,
+                                      args.public_key, artwork)
+            (result / WINDOWS_EXE).write_bytes(binary)
+            catalog_zip = package_names(display)["windows-x64"]
+            write_archive(result / catalog_zip, "", {WINDOWS_EXE: binary, "recomplauncher.json": source["recomplauncher.json"]})
+            written += [WINDOWS_EXE, catalog_zip]
+        linux_tar = package_names(display)["linux-x64"]
+        write_tarball(result / linux_tar, LINUX_DIR, linux_files(source, display))
+        written.append(linux_tar)
         (result / "SHA256SUMS").write_bytes(
-            f"{sha(binary)}  {WINDOWS_EXE}\n{sha((result / catalog_zip).read_bytes())}  {catalog_zip}\n".encode("ascii"))
+            "".join(f"{sha((result / name).read_bytes())}  {name}\n" for name in written).encode("ascii"))
         result.rename(destination)
     print(destination)
 

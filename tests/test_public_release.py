@@ -3,6 +3,7 @@ import hashlib
 from pathlib import Path
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 import zipfile
@@ -96,6 +97,35 @@ class ReleaseBoundary(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "fake-disc.iso"):
             check_history(self.root)
 
+
+    def test_linux_archive_is_reproducible_and_keeps_only_its_files(self):
+        source = {"release/launcher_linux.sh": b"#!/usr/bin/env bash\n", "recomplauncher.json": b"{}\n",
+                  "src/tools/main.cpp": b"int main() {}\n", "scripts/disc_build.py": b"pass\n",
+                  "scripts/prepare_linux.sh": b"#!/usr/bin/env bash\n", "scripts/build_linux.py": b"pass\n",
+                  "README.md": b"guide\n", "THIRD_PARTY.md": b"credits\n", "LICENSE": b"GPL\n",
+                  "release/notes-9.8.7.md": b"notes\n", "release/notes-9.8.6.md": b"old notes\n",
+                  "release/package.py": b"pass\n", "tests/test_fixture.py": b"pass\n"}
+        files = package.linux_files(source, "9.8.7")
+        self.assertEqual(set(files), {
+            package.LINUX_LAUNCHER, "icon.png", "recomplauncher.json", "Source/src/tools/main.cpp",
+            "Source/scripts/disc_build.py", "Source/scripts/prepare_linux.sh", "Source/scripts/build_linux.py",
+            "Source/README.md", "Source/THIRD_PARTY.md", "Source/LICENSE", "Source/release/notes-9.8.7.md"})
+        self.assertTrue(files["icon.png"][0].startswith(b"\x89PNG\r\n\x1a\n"))
+        archives = [self.root / "first.tar.gz", self.root / "second.tar.gz"]
+        for archive in archives:
+            package.write_tarball(archive, package.LINUX_DIR, files)
+        self.assertEqual(archives[0].read_bytes(), archives[1].read_bytes())
+        with tarfile.open(archives[0]) as result:
+            members = {member.name: member for member in result.getmembers()}
+            top = package.LINUX_DIR + "/"
+            self.assertEqual(members[top + package.LINUX_LAUNCHER].mode, 0o755)
+            self.assertEqual(members[top + "Source/scripts/prepare_linux.sh"].mode, 0o755)
+            self.assertEqual(members[top + "Source/scripts/build_linux.py"].mode, 0o644)
+            self.assertTrue(members[top + "Source/scripts"].isdir())
+            self.assertTrue(all(member.name.startswith(top) or member.name == package.LINUX_DIR
+                                for member in members.values()))
+            self.assertEqual({member.mtime for member in members.values()}, {946684800})
+        self.assertNotIn("Source/scripts/build_linux.py", {n for n in source if package.runtime_input(n)})
 
 if __name__ == "__main__":
     unittest.main()
