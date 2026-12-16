@@ -1,12 +1,12 @@
 # Command Mission Recomp
 
 [![GitHub stars](https://img.shields.io/github/stars/desmou/MMXCMRecomp?style=flat)](https://github.com/desmou/MMXCMRecomp)
-[![Windows preview 0.1.7](https://img.shields.io/badge/Windows_preview-v0.1.7-blue)](https://github.com/desmou/MMXCMRecomp/releases/tag/v0.1.7)
+[![Windows preview 0.1.8](https://img.shields.io/badge/Windows_preview-v0.1.8-blue)](https://github.com/desmou/MMXCMRecomp/releases/tag/v0.1.8)
 [![GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-blue)](LICENSE)
 
 <a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
-**Mega Man X: Command Mission** for GameCube runs natively on PC using a copy you build from your own disc. Windows x64 is the supported platform for this preview; an experimental [Linux version](#linux) builds the game with your distribution’s own compiler. [Download the Windows launcher](https://github.com/desmou/MMXCMRecomp/releases/download/v0.1.7/Command-Mission-Recomp-Windows-x64.exe) · [0.1.7 release notes](release/notes-0.1.7.md)
+**Mega Man X: Command Mission** for GameCube runs natively on PC using a copy you build from your own disc. Windows x64 is the supported platform for this preview; an experimental [Linux version](#linux) builds the game with your distribution’s own compiler. [Download the Windows launcher](https://github.com/desmou/MMXCMRecomp/releases/download/v0.1.8/Command-Mission-Recomp-Windows-x64.exe) · [Linux archive](https://github.com/desmou/MMXCMRecomp/releases/download/v0.1.8/Command-Mission-Recomp-v0.1.8-Linux-x64.tar.gz) · [0.1.8 release notes](release/notes-0.1.8.md)
 
 > **European GameCube disc required.** Use revision zero, disc ID `GXRP08`, in RVZ, ISO, raw GCM or GCZ format. The disc includes English, French and German. The launcher opens RVZ directly.
 
