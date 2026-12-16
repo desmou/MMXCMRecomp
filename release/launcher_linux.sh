@@ -147,8 +147,10 @@ managed_prepare() {
 # given changes: widescreen, ultrawide, vsync, samples, supersampling and sixty_hz, as name=value. It is written only when
 # a value changes.
 set_graphics() {
-  local file="$data/graphics.cfg" text
+  local file="$data/graphics.cfg" input text
   mkdir -p "$data"
+  # Without a file yet, the game's defaults (the reader's own when it finds none).
+  input="$file"; [ -f "$input" ] || input=/dev/null
   text="$(awk -v changes="$*" '
     function flag(v) { return v == "0" || v == "1" }
     BEGIN {
@@ -190,7 +192,7 @@ set_graphics() {
       if (!v["sixty_hz"]) print "sixty_hz 0"
       if (v["camera_speed"] != 100) print "camera_speed " v["camera_speed"]
       if (v["widescreen"] && v["ultrawide"]) print "ultrawide 1"
-    }' "${file}" 2> /dev/null || true)"
+    }' "$input" || true)"
   [ -n "$text" ] || return 1
   if [ ! -f "$file" ] || [ "$text" != "$(cat "$file")" ]; then
     printf '%s\n' "$text" > "$file.tmp"
