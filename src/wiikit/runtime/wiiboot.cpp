@@ -5,7 +5,7 @@
 //                         [--dump-every N] [--quit-after SECONDS] [--aspect 16:9|4:3]
 //                         [--language en|fr|es|de|it|nl|ja] [--fullscreen] [--window WxH] [--keys FILE]
 //                         [--input auto|pad|keyboard] [--shader-list FILE]...
-//                         [--card FILE | --no-card]
+//                         [--button-prompts STYLE] [--invert-camera on|off] [--card FILE | --no-card]
 //
 // EXTRACT_DIR comes from `python -m wiikit.disc GAME --extract`. The Wii NAND
 // (saves, SYSCONF) is a host folder, EXTRACT_DIR/../nand by default; its
@@ -15,7 +15,9 @@
 // written with the defaults. For a game played with the Classic Controller,
 // --input says what channel 1 is: the keyboard, the mouse and the first
 // gamepad at once (auto, the default, unless the key file says otherwise),
-// the pad alone or the keyboard and mouse alone. The
+// the pad alone or the keyboard and mouse alone. --button-prompts (auto,
+// keyboard, playstation, xbox, original or switch) and --invert-camera save
+// those choices in the key map as the game starts. The
 // boot ROM's fonts (font_western.bin, font_japanese.bin) and the DSP ROM's
 // resampling table (dsp_coef.bin) are looked for in EXTRACT_DIR/../fonts:
 // Dolphin's Sys/GC has free ones.
@@ -78,7 +80,7 @@ int main(int argc, char** argv) {
                              "                            [--aspect 16:9|4:3] [--language en|fr|es|de|it|nl|ja] "
                              "[--fullscreen] [--window WxH] [--graphics-config FILE] [--keys FILE]\n"
                              "                            [--input auto|pad|keyboard] [--record-input FILE] [--replay-input FILE]\n"
-                             "                            [--card FILE | --no-card]\n");
+                             "                            [--button-prompts STYLE] [--invert-camera on|off] [--card FILE | --no-card]\n");
         return 2;
     }
     int watch = 0;
@@ -129,6 +131,23 @@ int main(int argc, char** argv) {
             vo.input = m == "auto" ? INPUT_MODE_AUTO : m == "pad" ? INPUT_MODE_PAD : m == "keyboard" ? INPUT_MODE_KEYBOARD : -2;
             if (vo.input == -2) {
                 std::fprintf(stderr, "wiiboot: --input is auto, pad or keyboard\n");
+                return 2;
+            }
+        }
+        else if (!std::strcmp(argv[i], "--button-prompts") && i + 1 < argc) {
+            const char* style = argv[++i];
+            for (int s = 0; s < static_cast<int>(std::size(controls::style_names)); ++s)
+                if (!SDL_strcasecmp(style, controls::style_names[s])) vo.prompt_style = s;
+            if (vo.prompt_style < 0) {
+                std::fprintf(stderr, "wiiboot: --button-prompts is auto, keyboard, playstation, xbox, original or switch\n");
+                return 2;
+            }
+        }
+        else if (!std::strcmp(argv[i], "--invert-camera") && i + 1 < argc) {
+            const std::string on = argv[++i];
+            vo.invert_camera = on == "on" ? 1 : on == "off" ? 0 : -2;
+            if (vo.invert_camera == -2) {
+                std::fprintf(stderr, "wiiboot: --invert-camera is on or off\n");
                 return 2;
             }
         }

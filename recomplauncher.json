@@ -21,13 +21,13 @@
     "label": "Download build tools and build the game from your disc",
     "keeps_copy": true,
     "done": [
-      "{data}/Installations/248ed5dd8d4186c2/GXRP08/ready",
-      "{data}/Installations/248ed5dd8d4186c2/GXRP08/extract/sys/main.dol",
-      "{data}/Installations/248ed5dd8d4186c2/GXRP08/generated/symbols.tsv",
-      "{data}/Installations/248ed5dd8d4186c2/GXRP08/extract/files/data/rkrpg_1.fst",
-      "{data}/Installations/248ed5dd8d4186c2/GXRP08/fonts/dsp_coef.bin",
-      "{data}/Installations/248ed5dd8d4186c2/GXRP08/fonts/font_western.bin",
-      "{data}/Installations/248ed5dd8d4186c2/GXRP08/fonts/font_japanese.bin"
+      "{data}/Installations/a9350b1970e88201/GXRP08/ready",
+      "{data}/Installations/a9350b1970e88201/GXRP08/extract/sys/main.dol",
+      "{data}/Installations/a9350b1970e88201/GXRP08/generated/symbols.tsv",
+      "{data}/Installations/a9350b1970e88201/GXRP08/extract/files/data/rkrpg_1.fst",
+      "{data}/Installations/a9350b1970e88201/GXRP08/fonts/dsp_coef.bin",
+      "{data}/Installations/a9350b1970e88201/GXRP08/fonts/font_western.bin",
+      "{data}/Installations/a9350b1970e88201/GXRP08/fonts/font_japanese.bin"
     ]
   },
   "saves": ["{data}/Memory Cards/GXRP08.raw", "{data}/keys.txt", "{data}/graphics.cfg"],
@@ -51,6 +51,19 @@
       ]
     },
     {
+      "id": "camera",
+      "label": "Camera speed",
+      "group": "Game",
+      "help": "How fast the camera stick turns the view while exploring.",
+      "in": "args",
+      "choices": [
+        {"label": "In-game setting", "args": []},
+        {"label": "Original", "args": ["--camera-speed=100"]},
+        {"label": "1.5×", "args": ["--camera-speed=150"]},
+        {"label": "2×", "args": ["--camera-speed=200"]}
+      ]
+    },
+    {
       "id": "window",
       "label": "Window mode",
       "group": "Display",
@@ -60,6 +73,38 @@
         {"label": "Automatic", "args": []},
         {"label": "Windowed", "args": ["--windowed"]},
         {"label": "Fullscreen", "args": ["--fullscreen"]}
+      ]
+    },
+    {
+      "id": "resolution",
+      "label": "Resolution",
+      "group": "Display",
+      "help": "The height the game is drawn at. Choosing one returns Render scale to the resolution preset, unless Render scale is chosen too.",
+      "in": "args",
+      "choices": [
+        {"label": "In-game setting", "args": []},
+        {"label": "Match window", "args": ["--resolution=0"]},
+        {"label": "480p", "args": ["--resolution=480"]},
+        {"label": "720p", "args": ["--resolution=720"]},
+        {"label": "1080p", "args": ["--resolution=1080"]},
+        {"label": "1440p", "args": ["--resolution=1440"]},
+        {"label": "2160p", "args": ["--resolution=2160"]}
+      ]
+    },
+    {
+      "id": "rate",
+      "label": "Frame rate",
+      "group": "Display",
+      "help": "Interpolated frames up to the chosen rate, in 3D scenes and on 2D screens. Original keeps the game's own rate.",
+      "in": "args",
+      "choices": [
+        {"label": "In-game setting", "args": []},
+        {"label": "Original", "args": ["--frame-rate=original"]},
+        {"label": "Match display", "args": ["--frame-rate=display"]},
+        {"label": "60 fps", "args": ["--frame-rate=60"]},
+        {"label": "120 fps", "args": ["--frame-rate=120"]},
+        {"label": "144 fps", "args": ["--frame-rate=144"]},
+        {"label": "Unlocked", "args": ["--frame-rate=unlocked"]}
       ]
     },
     {
@@ -83,6 +128,7 @@
       "in": "args",
       "choices": [
         {"label": "In-game setting", "args": []},
+        {"label": "Resolution preset", "args": ["--render-scale=0"]},
         {"label": "100%", "args": ["--render-scale=100"]},
         {"label": "150%", "args": ["--render-scale=150"]},
         {"label": "200%", "args": ["--render-scale=200"]}
@@ -103,6 +149,33 @@
       ]
     },
     {
+      "id": "anisotropy",
+      "label": "Texture filtering",
+      "group": "Display",
+      "help": "Anisotropic filtering of the world's textures, up to what the graphics card supports.",
+      "in": "args",
+      "choices": [
+        {"label": "In-game setting", "args": []},
+        {"label": "Original", "args": ["--anisotropy=1"]},
+        {"label": "2× anisotropic", "args": ["--anisotropy=2"]},
+        {"label": "4× anisotropic", "args": ["--anisotropy=4"]},
+        {"label": "8× anisotropic", "args": ["--anisotropy=8"]},
+        {"label": "16× anisotropic", "args": ["--anisotropy=16"]}
+      ]
+    },
+    {
+      "id": "downsampling",
+      "label": "Downsampling",
+      "group": "Display",
+      "help": "How a render scale above 100% is brought down to the window: area averaging or bilinear.",
+      "in": "args",
+      "choices": [
+        {"label": "In-game setting", "args": []},
+        {"label": "Area average", "args": ["--downsampling=area"]},
+        {"label": "Bilinear", "args": ["--downsampling=bilinear"]}
+      ]
+    },
+    {
       "id": "vsync",
       "label": "VSync",
       "group": "Display",
@@ -113,8 +186,108 @@
         {"label": "Off", "args": ["--vsync=off"]},
         {"label": "On", "args": ["--vsync=on"]}
       ]
-    }
-,
+    },
+    {
+      "id": "fps",
+      "label": "Show FPS",
+      "group": "Display",
+      "help": "Counts every picture shown, interpolated and repeated ones included.",
+      "in": "args",
+      "choices": [
+        {"label": "In-game setting", "args": []},
+        {"label": "Off", "args": ["--show-fps=off"]},
+        {"label": "On", "args": ["--show-fps=on"]}
+      ]
+    },
+    {
+      "id": "frametimes",
+      "label": "Frame-time graph",
+      "group": "Display",
+      "help": "Game-frame intervals in green and interpolated presentation intervals in amber.",
+      "in": "args",
+      "choices": [
+        {"label": "In-game setting", "args": []},
+        {"label": "Off", "args": ["--frame-times=off"]},
+        {"label": "On", "args": ["--frame-times=on"]}
+      ]
+    },
+    {
+      "id": "hdr",
+      "label": "HDR output",
+      "group": "HDR",
+      "help": "Windows only. Auto uses HDR when Windows HDR is enabled on the active display.",
+      "in": "args",
+      "choices": [
+        {"label": "In-game setting", "args": []},
+        {"label": "Off", "args": ["--hdr=off"]},
+        {"label": "Auto", "args": ["--hdr=auto"]}
+      ]
+    },
+    {
+      "id": "paperwhite",
+      "label": "Paper white",
+      "group": "HDR",
+      "help": "Windows only. The brightness of ordinary surfaces and text in HDR.",
+      "in": "args",
+      "choices": [
+        {"label": "In-game setting", "args": []},
+        {"label": "80 cd/m²", "args": ["--paper-white=80"]},
+        {"label": "100 cd/m²", "args": ["--paper-white=100"]},
+        {"label": "120 cd/m²", "args": ["--paper-white=120"]},
+        {"label": "160 cd/m²", "args": ["--paper-white=160"]},
+        {"label": "200 cd/m²", "args": ["--paper-white=200"]},
+        {"label": "250 cd/m²", "args": ["--paper-white=250"]},
+        {"label": "300 cd/m²", "args": ["--paper-white=300"]},
+        {"label": "400 cd/m²", "args": ["--paper-white=400"]}
+      ]
+    },
+    {
+      "id": "peak",
+      "label": "Peak brightness",
+      "group": "HDR",
+      "help": "Windows only. The ceiling for luminous effects in HDR.",
+      "in": "args",
+      "choices": [
+        {"label": "In-game setting", "args": []},
+        {"label": "From display", "args": ["--peak-brightness=0"]},
+        {"label": "400 cd/m²", "args": ["--peak-brightness=400"]},
+        {"label": "600 cd/m²", "args": ["--peak-brightness=600"]},
+        {"label": "800 cd/m²", "args": ["--peak-brightness=800"]},
+        {"label": "1000 cd/m²", "args": ["--peak-brightness=1000"]},
+        {"label": "1200 cd/m²", "args": ["--peak-brightness=1200"]},
+        {"label": "1500 cd/m²", "args": ["--peak-brightness=1500"]},
+        {"label": "2000 cd/m²", "args": ["--peak-brightness=2000"]},
+        {"label": "4000 cd/m²", "args": ["--peak-brightness=4000"]}
+      ]
+    },
+    {
+      "id": "prompts",
+      "label": "Button prompts",
+      "group": "Controls",
+      "help": "Auto follows the last device used. Original keeps the game's own GameCube button pictures.",
+      "in": "args",
+      "choices": [
+        {"label": "In-game setting", "args": []},
+        {"label": "Auto", "args": ["--button-prompts=auto"]},
+        {"label": "Keyboard", "args": ["--button-prompts=keyboard"]},
+        {"label": "Xbox", "args": ["--button-prompts=xbox"]},
+        {"label": "PlayStation", "args": ["--button-prompts=playstation"]},
+        {"label": "Switch", "args": ["--button-prompts=switch"]},
+        {"label": "Original", "args": ["--button-prompts=original"]}
+      ]
+    },
+    {
+      "id": "invertcamera",
+      "label": "Invert camera",
+      "group": "Controls",
+      "help": "Inverts the horizontal camera.",
+      "in": "args",
+      "choices": [
+        {"label": "In-game setting", "args": []},
+        {"label": "Off", "args": ["--invert-camera=off"]},
+        {"label": "On", "args": ["--invert-camera=on"]}
+      ]
+    },
     {
       "id": "exp",
       "label": "EXP",

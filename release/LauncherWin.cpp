@@ -13,6 +13,7 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <optional>
 #include <shellapi.h>
 #include <shlobj.h>
 #include <string>
@@ -29,7 +30,7 @@ bool portable, standalone, managed;
 HWND main_window, status, action, languages, log_button, rebuild, choose_disc, check_update;
 HWND resolution, antialiasing, frame_rate, anisotropy, render_scale, aspect, vsync, show_fps, frame_times, controls_button;
 HWND hdr_output, paper_white, peak_brightness, texture_packs_button;
-HWND exp_rate, zenny_rate, fme_rate, drop_rate;
+HWND exp_rate, zenny_rate, fme_rate, drop_rate, downsampling, camera_speed;
 HWND automatic_updates, change_folder, alternate_disc;
 HWND display_hint, game_hint, rewards_hint, controls_hint;
 HMENU options;
@@ -359,19 +360,22 @@ int managed_prepare(const std::vector<std::wstring>& args) {
     return int(finish());
 }
 
-// --exp-rate=200 and the like: the Rewards choices as percentages, as graphics.cfg keeps them.
-bool reward_option(const std::wstring& arg, GraphicsSettings& s) {
-    static constexpr std::pair<std::wstring_view, int GraphicsSettings::*> options[] = {
-        {L"--exp-rate=", &GraphicsSettings::exp_rate}, {L"--zenny-rate=", &GraphicsSettings::zenny_rate},
-        {L"--fme-rate=", &GraphicsSettings::fme_rate}, {L"--drop-rate=", &GraphicsSettings::drop_rate}};
-    for (const auto& [prefix, field] : options)
-        if (arg.starts_with(prefix))
-            for (int rate : reward_rates)
-                if (arg.substr(prefix.size()) == std::to_wstring(rate)) {
-                    s.*field = rate;
-                    return true;
-                }
-    return false;
+// Play options are --name=value, each value one that RecompLauncher's settings (recomplauncher.json) pass.
+struct Choice { std::wstring_view text; int value; };
+std::optional<int> choice(const std::wstring& arg, std::wstring_view name, std::initializer_list<Choice> choices) {
+    if (arg.size() <= name.size() || !arg.starts_with(name) || arg[name.size()] != L'=') return {};
+    const auto value = std::wstring_view(arg).substr(name.size() + 1);
+    for (const auto& c : choices)
+        if (c.text == value) return c.value;
+    return {};
+}
+std::optional<int> on_off(const std::wstring& arg, std::wstring_view name) { return choice(arg, name, {{L"off", 0}, {L"on", 1}}); }
+// A number from the setting's own list, as graphics.cfg keeps it.
+template <typename Values> std::optional<int> number(const std::wstring& arg, std::wstring_view name, const Values& values) {
+    if (arg.size() <= name.size() || !arg.starts_with(name) || arg[name.size()] != L'=') return {};
+    for (int value : values)
+        if (std::wstring_view(arg).substr(name.size() + 1) == std::to_wstring(value)) return value;
+    return {};
 }
 
 int managed_play(const std::vector<std::wstring>& args) {
@@ -383,6 +387,8 @@ int managed_play(const std::vector<std::wstring>& args) {
     auto settings = read_graphics_settings(input);
     input.close();
     auto original = settings;
+    std::vector<std::wstring> game_options;   // the key file's choices, which the game saves
+    bool resolution = false, scale = false;
     for (size_t i = 1; i < args.size(); ++i) {
         const auto& arg = args[i];
         if (arg == L"--language=en") language = L"en";
@@ -399,13 +405,33 @@ int managed_play(const std::vector<std::wstring>& args) {
         else if (arg == L"--video-mode=50" || arg == L"--video-mode=60") settings.sixty_hz = arg == L"--video-mode=60";
         else if (arg == L"--msaa=0" || arg == L"--msaa=2" || arg == L"--msaa=4" || arg == L"--msaa=8")
             settings.samples = arg.back() - L'0';
-        else if (arg == L"--render-scale=100" || arg == L"--render-scale=150" || arg == L"--render-scale=200")
-            settings.supersampling = std::stoi(arg.substr(15));
-        else if (reward_option(arg, settings)) {}
+        else if (auto v = number(arg, L"--render-scale", render_percentages)) { settings.supersampling = *v; scale = true; }
+        else if (auto v = number(arg, L"--resolution", std::array{0, 480, 720, 1080, 1440, 2160})) { settings.height = *v; resolution = true; }
+        else if (auto v = choice(arg, L"--frame-rate", {{L"original", 0}, {L"display", -1}, {L"60", 60}, {L"120", 120},
+                                                        {L"144", 144}, {L"unlocked", -2}})) settings.rate = *v;
+        else if (auto v = number(arg, L"--anisotropy", anisotropy_levels)) settings.anisotropy = *v;   // the game lowers it to the GPU's
+        else if (auto v = choice(arg, L"--downsampling", {{L"area", 0}, {L"bilinear", 1}})) settings.linear_downsample = *v;
+        else if (auto v = on_off(arg, L"--show-fps")) settings.show_fps = *v;
+        else if (auto v = on_off(arg, L"--frame-times")) settings.show_frame_times = *v;
+        else if (auto v = choice(arg, L"--hdr", {{L"off", 0}, {L"auto", 1}})) settings.hdr = *v;
+        else if (auto v = number(arg, L"--paper-white", paper_white_levels)) settings.paper_white = *v;
+        else if (auto v = number(arg, L"--peak-brightness", peak_levels)) settings.peak_nits = *v;
+        else if (auto v = number(arg, L"--camera-speed", camera_speeds)) settings.camera_speed = *v;
+        else if (auto v = number(arg, L"--exp-rate", reward_rates)) settings.exp_rate = *v;
+        else if (auto v = number(arg, L"--zenny-rate", reward_rates)) settings.zenny_rate = *v;
+        else if (auto v = number(arg, L"--fme-rate", reward_rates)) settings.fme_rate = *v;
+        else if (auto v = number(arg, L"--drop-rate", reward_rates)) settings.drop_rate = *v;
+        else if (choice(arg, L"--button-prompts", {{L"auto", 0}, {L"keyboard", 0}, {L"playstation", 0}, {L"xbox", 0},
+                                                   {L"original", 0}, {L"switch", 0}}))
+            game_options.insert(game_options.end(), {L"--button-prompts", arg.substr(17)});
+        else if (on_off(arg, L"--invert-camera")) game_options.insert(game_options.end(), {L"--invert-camera", arg.substr(16)});
         else throw std::runtime_error("Unsupported Play option. Review your RecompLauncher launch options.");
     }
+    // A resolution returns the render scale to the resolution preset, as on the settings pages.
+    if (resolution && !scale) settings.supersampling = 0;
     if (settings != original) write_setting(prefs, graphics_settings_text(settings));
     auto command = game(language, false);
+    command.insert(command.end(), game_options.begin(), game_options.end());
     if (fullscreen) command.push_back(L"--fullscreen");
     start(command, false);
     WaitForSingleObject(child, INFINITE);
@@ -496,9 +522,10 @@ void read_graphics() {
         SendMessageW(box, CB_SETCURSEL, index_of(box,n), 0);
     };
     brightness(paper_white,s.paper_white); brightness(peak_brightness,s.peak_nits);
-    const std::pair<HWND, int> rewards[] = {{exp_rate, s.exp_rate}, {zenny_rate, s.zenny_rate}, {fme_rate, s.fme_rate},
-                                            {drop_rate, s.drop_rate}};
-    for (auto [box, rate] : rewards) SendMessageW(box, CB_SETCURSEL, index_of(box, rate), 0);
+    const std::pair<HWND, int> choices[] = {{exp_rate, s.exp_rate}, {zenny_rate, s.zenny_rate}, {fme_rate, s.fme_rate},
+                                            {drop_rate, s.drop_rate}, {downsampling, s.linear_downsample},
+                                            {camera_speed, s.camera_speed}};
+    for (auto [box, value] : choices) SendMessageW(box, CB_SETCURSEL, index_of(box, value), 0);
 }
 void save_graphics() {
     auto checked = [](HWND box) { return SendMessageW(box, BM_GETCHECK, 0, 0) == BST_CHECKED; };
@@ -512,6 +539,7 @@ void save_graphics() {
     s.hdr = selected(hdr_output) == 1;
     s.paper_white = selected(paper_white); s.peak_nits = selected(peak_brightness);
     s.exp_rate = selected(exp_rate); s.zenny_rate = selected(zenny_rate); s.fme_rate = selected(fme_rate); s.drop_rate = selected(drop_rate);
+    s.linear_downsample = selected(downsampling) == 1; s.camera_speed = selected(camera_speed);
     refresh_samples(s);
     write_setting(graphics_file(), graphics_settings_text(s));
 }
@@ -541,7 +569,7 @@ void refresh(const wchar_t* message = nullptr) {
     EnableMenuItem(options, 107, MF_BYCOMMAND | (idle && !managed ? MF_ENABLED : MF_GRAYED));
     CheckMenuItem(options, 105, MF_BYCOMMAND | (updates::automatic() ? MF_CHECKED : MF_UNCHECKED));
     for (auto control : {languages, resolution, antialiasing, frame_rate, anisotropy, render_scale, aspect, vsync, show_fps, frame_times,
-                         hdr_output,paper_white,peak_brightness,exp_rate,zenny_rate,fme_rate,drop_rate})
+                         hdr_output,paper_white,peak_brightness,exp_rate,zenny_rate,fme_rate,drop_rate,downsampling,camera_speed})
         EnableWindow(control, idle && !standalone);
     EnableWindow(log_button, !log_path.empty());
     EnableWindow(controls_button, current && idle);
@@ -674,6 +702,9 @@ LRESULT CALLBACK window_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                 if (level <= limit)
                     item(anisotropy, level,
                          level == 1 ? L"Original" : (std::to_wstring(level) + L"× anisotropic").c_str());
+            downsampling = view::field(Page::Rendering, L"Downsampling", 128, 309);
+            item(downsampling, 0, L"Area average");
+            item(downsampling, 1, L"Bilinear");
 
             hdr_output = view::field(Page::Hdr, L"HDR output", 120, 177);
             item(hdr_output,0,L"Off"); item(hdr_output,1,L"Auto");
@@ -688,8 +719,12 @@ LRESULT CALLBACK window_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             view::button(Page::Game, L"General", view::General, 375, 118, 143, 33);
             view::button(Page::Game, L"Rewards", view::Rewards, 526, 118, 143, 33);
             languages = view::field(Page::Game, L"Disc language", 110, 177);
-            texture_packs_button = view::button(Page::Game, L"Texture packs…", 123, 375, 263, 222, 38);
-            view::label(Page::Game, L"Install, enable or reorder texture packs for this installation.", 376, 316,
+            camera_speed = view::field(Page::Game, L"Camera speed", 129, 222);
+            item(camera_speed, 100, L"Original");
+            item(camera_speed, 150, L"1.5×");
+            item(camera_speed, 200, L"2×");
+            texture_packs_button = view::button(Page::Game, L"Texture packs…", 123, 375, 285, 222, 38);
+            view::label(Page::Game, L"Install, enable or reorder texture packs for this installation.", 376, 338,
                         544, 42);
 
             exp_rate = view::field(Page::Rewards, L"EXP", 124, 177);
@@ -855,7 +890,7 @@ LRESULT CALLBACK window_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                     write_setting(root.parent_path() / L"language.txt", std::to_string(SendMessageW(languages, CB_GETCURSEL, 0, 0)));
                 if (LOWORD(wp) == 111) SendMessageW(render_scale, CB_SETCURSEL, 0, 0);
                 if ((LOWORD(wp) >= 111 && LOWORD(wp) <= 114) || LOWORD(wp) == 117 || LOWORD(wp) == 118 ||
-                    (LOWORD(wp) >= 120 && LOWORD(wp) <= 122) || (LOWORD(wp) >= 124 && LOWORD(wp) <= 127)) save_graphics();
+                    (LOWORD(wp) >= 120 && LOWORD(wp) <= 122) || (LOWORD(wp) >= 124 && LOWORD(wp) <= 129)) save_graphics();
             }
             if (HIWORD(wp) == BN_CLICKED && ((LOWORD(wp) >= 115 && LOWORD(wp) <= 116) || LOWORD(wp) == 119) && !child && !standalone)
                 save_graphics();

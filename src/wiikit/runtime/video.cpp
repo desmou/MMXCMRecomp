@@ -3070,19 +3070,26 @@ void video_edit_controls() {
 #endif
 }
 int video_prompt_style() { return static_cast<int>(prompt_bindings.prompt_style()); }
-void video_set_prompt_style(int style) {
-    if (style < 0 || style >= static_cast<int>(std::size(controls::style_names)) || style == video_prompt_style()) return;
-    const std::string path = opt.keys.empty() ? "keys.txt" : opt.keys;
+// The key file's button prompts and inverted camera, the others as they are; -1 keeps one.
+static void save_key_preferences(int style, int camera) {
     controls::Document document = prompt_bindings;
-    document.set_preferences(controls::Style(style), document.camera_inverted(), document.dead_zone_percent());
+    const auto wanted_style = style >= 0 ? controls::Style(style) : document.prompt_style();
+    const bool wanted_camera = camera >= 0 ? camera != 0 : document.camera_inverted();
+    if (wanted_style == document.prompt_style() && wanted_camera == document.camera_inverted()) return;
+    const std::string path = opt.keys.empty() ? "keys.txt" : opt.keys;
+    document.set_preferences(wanted_style, wanted_camera, document.dead_zone_percent());
     FILE* out = std::fopen(path.c_str(), "wb");
     if (!out || std::fwrite(document.text.data(), 1, document.text.size(), out) != document.text.size()) {
-        rt_log("video: cannot save the button prompt style to %s", path.c_str());
+        rt_log("video: cannot save the button prompts and camera to %s", path.c_str());
         if (out) std::fclose(out);
         return;
     }
     std::fclose(out);
     load_keys(path);
+}
+void video_set_prompt_style(int style) {
+    if (style < 0 || style >= static_cast<int>(std::size(controls::style_names)) || style == video_prompt_style()) return;
+    save_key_preferences(style, -1);
 }
 void close_settings() {
     settings_state = Settings::Closed;
@@ -3144,6 +3151,7 @@ void video_run(const char* title) {
 #endif
     wake = SDL_CreateSemaphore(0);
     load_keys(opt.keys.empty() ? std::string("keys.txt") : opt.keys);
+    if (opt.prompt_style >= 0 || opt.invert_camera >= 0) save_key_preferences(opt.prompt_style, opt.invert_camera);
     picture_aspect = screen_aspect(graphics.active);
     if (paint_overlay) {
         efb_scale = render_scale(graphics.active);

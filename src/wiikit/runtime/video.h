@@ -97,6 +97,9 @@ struct VideoOptions {
     std::string shader_list;                 // the list this machine's runs add to; empty = none
     std::vector<std::string> shader_lists;   // lists only read (--shader-list): a port's own
     int input = -1;                          // channel 1's sources, INPUT_MODE_* (windows.h has INPUT_*); -1: the key file's
+    // Saved to the key file as the game starts (a launcher's Play options): a controls::Style's number and
+    // the inverted camera, -1 to keep the file's.
+    int prompt_style = -1, invert_camera = -1;
 };
 
 enum class GraphicsResult { Ready, Applying, Applied, Unsupported, SaveFailed, LowerSamples };
