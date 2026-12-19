@@ -1,6 +1,8 @@
-// Battle rewards: the graphics.cfg keys exp_rate, zenny_rate, fme_rate and
-// drop_rate, percentages from 100 to 1000 with no menu entry, multiply what
-// each defeated enemy gives. At 100, the default, nothing is hooked.
+// Battle rewards: the Rewards tabs of the settings page and the launcher's
+// Game settings, and RecompLauncher's Rewards settings, choose exp_rate,
+// zenny_rate, fme_rate and drop_rate in graphics.cfg, percentages that
+// multiply what each defeated enemy gives. They are read as each enemy is
+// defeated, so a change applies from the next one; at 100 nothing changes.
 #include "rt.h"
 #include "video.h"
 #include <algorithm>
@@ -19,7 +21,6 @@ namespace {
 constexpr uint32_t battle_zenny = 0x804A3834, battle_exp = 0x804A3838, battle_fme = 0x804A383C;
 constexpr uint32_t drop_chances = 0xA810;  // two words in the enemy's BTL_FIGHTER
 constexpr int64_t battle_cap = 999999;
-int exp_rate = 100, zenny_rate = 100, fme_rate = 100, drop_rate = 100;
 PPCFunc enemy_bonus;
 
 void scale_gain(uint32_t total, uint32_t before, int rate) {
@@ -29,6 +30,13 @@ void scale_gain(uint32_t total, uint32_t before, int rate) {
 }
 
 void bonus(PPCContext& c) {
+    const GraphicsSettings rates = video_graphics_status().active;
+    const int exp_rate = rates.exp_rate, zenny_rate = rates.zenny_rate, fme_rate = rates.fme_rate, drop_rate = rates.drop_rate;
+    static int logged[4] = {100, 100, 100, 100};
+    if (const int now[4] = {exp_rate, zenny_rate, fme_rate, drop_rate}; !std::equal(now, now + 4, logged)) {
+        rt_log("rewards: EXP %d%%, Zenny %d%%, Force Metal Energy %d%%, enemy drops %d%%", exp_rate, zenny_rate, fme_rate, drop_rate);
+        std::copy(now, now + 4, logged);
+    }
     const uint32_t enemy = c.r[3];
     const uint32_t zenny = ld32(battle_zenny), exp = ld32(battle_exp), fme = ld32(battle_fme);
     const bool drops = drop_rate != 100 && enemy >= 0x80000000 && enemy < 0x81800000 - drop_chances - 8;
@@ -49,15 +57,6 @@ void bonus(PPCContext& c) {
 
 void install_rewards() {
     if (std::memcmp(host(0x80000000), "GXRP08", 6)) return;
-    const GraphicsSettings settings = video_graphics_status().active;
-    exp_rate = settings.exp_rate;
-    zenny_rate = settings.zenny_rate;
-    fme_rate = settings.fme_rate;
-    drop_rate = settings.drop_rate;
-    if (exp_rate == 100 && zenny_rate == 100 && fme_rate == 100 && drop_rate == 100) return;
     enemy_bonus = ppc_hook("b_enemy_bonus__FP11BTL_FIGHTER", bonus);
-    if (enemy_bonus)
-        rt_log("rewards: EXP %d%%, Zenny %d%%, Force Metal Energy %d%%, enemy drops %d%%", exp_rate, zenny_rate, fme_rate, drop_rate);
-    else
-        rt_log("rewards: this build has no b_enemy_bonus hook; battle rewards stay at 100%%");
+    if (!enemy_bonus) rt_log("rewards: this build has no b_enemy_bonus hook; battle rewards stay at 100%%");
 }

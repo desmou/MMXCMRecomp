@@ -2,8 +2,8 @@
 #include <windows.h>
 
 namespace launcher_view {
-enum class Page { Home, Display, Rendering, Hdr, Game, Controls, Build, All };
-enum Command { Home = 210, Graphics, Game, Controls, Build, Display, Rendering, Hdr };
+enum class Page { Home, Display, Rendering, Hdr, Game, Rewards, Controls, Build, All };
+enum Command { Home = 210, Graphics, Game, Controls, Build, Display, Rendering, Hdr, General, Rewards };
 
 RECT initial_bounds(DWORD style);
 void enable_dpi();

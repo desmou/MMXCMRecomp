@@ -21,8 +21,8 @@ struct GraphicsSettings {
     int new_game_difficulty = 0;
     bool sixty_hz = true;  // the disc's own 60 Hz video mode, entered as the game starts; false is the 50 Hz fallback, with no menu entry
     int camera_speed = 100; // percent of the game's own turning speed for the field camera
-    int exp_rate = 100;     // percent of the EXP, Zenny, Force Metal Energy and drop chances defeated enemies give,
-    int zenny_rate = 100;   // 100 to 1000; no menu entry
+    int exp_rate = 100;     // percent of the EXP, Zenny, Force Metal Energy and drop chances defeated enemies give:
+    int zenny_rate = 100;   // one of reward_rates, the Rewards tab's choices
     int fme_rate = 100;
     int drop_rate = 100;
     bool operator==(const GraphicsSettings&) const = default;
@@ -32,7 +32,12 @@ inline constexpr std::array anisotropy_levels{1, 2, 4, 8, 16};
 inline constexpr std::array render_percentages{0, 100, 150, 200};
 inline constexpr std::array camera_speeds{100, 150, 200};
 inline bool valid_camera_speed(int value) { return value == 100 || value == 150 || value == 200; }
-inline bool valid_reward_rate(int value) { return value >= 100 && value <= 1000; }
+inline constexpr std::array reward_rates{100, 200, 300, 500, 1000};
+inline bool valid_reward_rate(int value) {
+    for (int rate : reward_rates)
+        if (value == rate) return true;
+    return false;
+}
 inline constexpr std::array msaa_levels{0, 2, 4, 8};
 inline constexpr std::array paper_white_levels{80, 100, 120, 160, 200, 250, 300, 400};
 inline constexpr std::array peak_levels{0, 400, 600, 800, 1000, 1200, 1500, 2000, 4000};
@@ -56,6 +61,8 @@ inline bool valid_settings(const GraphicsSettings& s) {
            s.anisotropy == supported_anisotropy(s.anisotropy) &&
            valid_percentage(s.supersampling) &&
            s.new_game_difficulty >= 0 && s.new_game_difficulty <= 2 && valid_camera_speed(s.camera_speed) &&
+           valid_reward_rate(s.exp_rate) && valid_reward_rate(s.zenny_rate) && valid_reward_rate(s.fme_rate) &&
+           valid_reward_rate(s.drop_rate) &&
            s.paper_white >= 80 && s.paper_white <= 400 && (s.peak_nits == 0 || (s.peak_nits >= 400 && s.peak_nits <= 10000)) &&
            (s.samples == 0 || s.samples == 2 || s.samples == 4 || s.samples == 8) &&
            (s.rate == 0 || s.rate == 60 || s.rate == 120 || s.rate == 144 || s.rate == -1 || s.rate == -2);

@@ -91,7 +91,7 @@ void install() {
     install_radar();
     install_graphics_menu();
     install_difficulty();
-    install_rewards();   // after install_graphics_menu, which reads graphics.cfg
+    install_rewards();
     camera_override = std::getenv("MMXCM_CAMERA");
     wpad_set_classic_filter(camera_filter);
 }

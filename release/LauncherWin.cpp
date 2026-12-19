@@ -16,6 +16,7 @@
 #include <shellapi.h>
 #include <shlobj.h>
 #include <string>
+#include <utility>
 #include <vector>
 #include <windows.h>
 
@@ -28,8 +29,9 @@ bool portable, standalone, managed;
 HWND main_window, status, action, languages, log_button, rebuild, choose_disc, check_update;
 HWND resolution, antialiasing, frame_rate, anisotropy, render_scale, aspect, vsync, show_fps, frame_times, controls_button;
 HWND hdr_output, paper_white, peak_brightness, texture_packs_button;
+HWND exp_rate, zenny_rate, fme_rate, drop_rate;
 HWND automatic_updates, change_folder, alternate_disc;
-HWND display_hint, game_hint, controls_hint;
+HWND display_hint, game_hint, rewards_hint, controls_hint;
 HMENU options;
 HANDLE child = nullptr, setup_job = nullptr;
 bool preparing = false;
@@ -357,6 +359,21 @@ int managed_prepare(const std::vector<std::wstring>& args) {
     return int(finish());
 }
 
+// --exp-rate=200 and the like: the Rewards choices as percentages, as graphics.cfg keeps them.
+bool reward_option(const std::wstring& arg, GraphicsSettings& s) {
+    static constexpr std::pair<std::wstring_view, int GraphicsSettings::*> options[] = {
+        {L"--exp-rate=", &GraphicsSettings::exp_rate}, {L"--zenny-rate=", &GraphicsSettings::zenny_rate},
+        {L"--fme-rate=", &GraphicsSettings::fme_rate}, {L"--drop-rate=", &GraphicsSettings::drop_rate}};
+    for (const auto& [prefix, field] : options)
+        if (arg.starts_with(prefix))
+            for (int rate : reward_rates)
+                if (arg.substr(prefix.size()) == std::to_wstring(rate)) {
+                    s.*field = rate;
+                    return true;
+                }
+    return false;
+}
+
 int managed_play(const std::vector<std::wstring>& args) {
     if (!ready(region)) throw std::runtime_error("Set up your European GameCube disc before pressing Play.");
     const wchar_t* language = L"en";
@@ -384,6 +401,7 @@ int managed_play(const std::vector<std::wstring>& args) {
             settings.samples = arg.back() - L'0';
         else if (arg == L"--render-scale=100" || arg == L"--render-scale=150" || arg == L"--render-scale=200")
             settings.supersampling = std::stoi(arg.substr(15));
+        else if (reward_option(arg, settings)) {}
         else throw std::runtime_error("Unsupported Play option. Review your RecompLauncher launch options.");
     }
     if (settings != original) write_setting(prefs, graphics_settings_text(settings));
@@ -478,6 +496,9 @@ void read_graphics() {
         SendMessageW(box, CB_SETCURSEL, index_of(box,n), 0);
     };
     brightness(paper_white,s.paper_white); brightness(peak_brightness,s.peak_nits);
+    const std::pair<HWND, int> rewards[] = {{exp_rate, s.exp_rate}, {zenny_rate, s.zenny_rate}, {fme_rate, s.fme_rate},
+                                            {drop_rate, s.drop_rate}};
+    for (auto [box, rate] : rewards) SendMessageW(box, CB_SETCURSEL, index_of(box, rate), 0);
 }
 void save_graphics() {
     auto checked = [](HWND box) { return SendMessageW(box, BM_GETCHECK, 0, 0) == BST_CHECKED; };
@@ -490,6 +511,7 @@ void save_graphics() {
     s.show_frame_times = checked(frame_times);
     s.hdr = selected(hdr_output) == 1;
     s.paper_white = selected(paper_white); s.peak_nits = selected(peak_brightness);
+    s.exp_rate = selected(exp_rate); s.zenny_rate = selected(zenny_rate); s.fme_rate = selected(fme_rate); s.drop_rate = selected(drop_rate);
     refresh_samples(s);
     write_setting(graphics_file(), graphics_settings_text(s));
 }
@@ -519,12 +541,13 @@ void refresh(const wchar_t* message = nullptr) {
     EnableMenuItem(options, 107, MF_BYCOMMAND | (idle && !managed ? MF_ENABLED : MF_GRAYED));
     CheckMenuItem(options, 105, MF_BYCOMMAND | (updates::automatic() ? MF_CHECKED : MF_UNCHECKED));
     for (auto control : {languages, resolution, antialiasing, frame_rate, anisotropy, render_scale, aspect, vsync, show_fps, frame_times,
-                         hdr_output,paper_white,peak_brightness})
+                         hdr_output,paper_white,peak_brightness,exp_rate,zenny_rate,fme_rate,drop_rate})
         EnableWindow(control, idle && !standalone);
     EnableWindow(log_button, !log_path.empty());
     EnableWindow(controls_button, current && idle);
     SetWindowTextW(display_hint, standalone ? L"Display settings unlock after disc setup." : L"");
     SetWindowTextW(game_hint, standalone ? L"Game settings unlock after disc setup." : L"");
+    SetWindowTextW(rewards_hint, standalone ? L"Game settings unlock after disc setup." : L"");
     SetWindowTextW(controls_hint, current
                                       ? L"During play, press Esc and choose Controls to edit the same bindings."
                                       : L"Complete disc setup to edit your bindings.");
@@ -582,7 +605,11 @@ void show_page(int command) {
         view::change_page(Page::Hdr);
         break;
     case view::Game:
+    case view::General:
         view::change_page(Page::Game);
+        break;
+    case view::Rewards:
+        view::change_page(Page::Rewards);
         break;
     case view::Controls:
         view::change_page(Page::Controls);
@@ -658,10 +685,22 @@ LRESULT CALLBACK window_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             view::label(Page::Hdr, L"Auto uses HDR when Windows HDR is enabled on the active display.", 376, 369,
                         550, 52);
 
-            languages = view::field(Page::Game, L"Disc language", 110, 149);
-            texture_packs_button = view::button(Page::Game, L"Texture packs…", 123, 375, 235, 222, 38);
-            view::label(Page::Game, L"Install, enable or reorder texture packs for this installation.", 376, 288,
+            view::button(Page::Game, L"General", view::General, 375, 118, 143, 33);
+            view::button(Page::Game, L"Rewards", view::Rewards, 526, 118, 143, 33);
+            languages = view::field(Page::Game, L"Disc language", 110, 177);
+            texture_packs_button = view::button(Page::Game, L"Texture packs…", 123, 375, 263, 222, 38);
+            view::label(Page::Game, L"Install, enable or reorder texture packs for this installation.", 376, 316,
                         544, 42);
+
+            exp_rate = view::field(Page::Rewards, L"EXP", 124, 177);
+            zenny_rate = view::field(Page::Rewards, L"Zenny", 125, 222);
+            fme_rate = view::field(Page::Rewards, L"Force Metal Energy", 126, 267);
+            drop_rate = view::field(Page::Rewards, L"Enemy drops", 127, 312);
+            for (HWND box : {exp_rate, zenny_rate, fme_rate, drop_rate})
+                for (int rate : reward_rates)
+                    item(box, rate, rate == 100 ? L"Original" : (std::to_wstring(rate / 100) + L"×").c_str());
+            view::label(Page::Rewards, L"Each defeated enemy gives more, up to the game's limits. "
+                        L"A drop's chance stops at 100%.", 376, 369, 550, 52);
 
             view::label(Page::Controls,
                         L"Bind an input or add an alternate. Choose keyboard, Xbox, PlayStation or Switch "
@@ -678,6 +717,7 @@ LRESULT CALLBACK window_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             view::button(Page::Build, L"Setup Guide", 101, 653, 270, 285, 38);
             display_hint = view::label(Page::Display, L"", 376, 421, 548, 35);
             game_hint = view::label(Page::Game, L"", 376, 421, 548, 35);
+            rewards_hint = view::label(Page::Rewards, L"", 376, 421, 548, 35);
             read_graphics();
             for (auto name : {L"English", L"Français", L"Deutsch"})
                 SendMessageW(languages, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(name));
@@ -744,7 +784,7 @@ LRESULT CALLBACK window_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             }
             break;
         case WM_COMMAND:
-            if (LOWORD(wp) >= view::Home && LOWORD(wp) <= view::Hdr) {
+            if (LOWORD(wp) >= view::Home && LOWORD(wp) <= view::Rewards) {
                 show_page(LOWORD(wp));
                 return 0;
             }
@@ -815,7 +855,7 @@ LRESULT CALLBACK window_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                     write_setting(root.parent_path() / L"language.txt", std::to_string(SendMessageW(languages, CB_GETCURSEL, 0, 0)));
                 if (LOWORD(wp) == 111) SendMessageW(render_scale, CB_SETCURSEL, 0, 0);
                 if ((LOWORD(wp) >= 111 && LOWORD(wp) <= 114) || LOWORD(wp) == 117 || LOWORD(wp) == 118 ||
-                    (LOWORD(wp) >= 120 && LOWORD(wp) <= 122)) save_graphics();
+                    (LOWORD(wp) >= 120 && LOWORD(wp) <= 122) || (LOWORD(wp) >= 124 && LOWORD(wp) <= 127)) save_graphics();
             }
             if (HIWORD(wp) == BN_CLICKED && ((LOWORD(wp) >= 115 && LOWORD(wp) <= 116) || LOWORD(wp) == 119) && !child && !standalone)
                 save_graphics();

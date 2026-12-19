@@ -123,6 +123,10 @@ bool edit_page(GraphicsMenu& menu, bool& applied, uint16_t pressed, uint16_t rep
         case GraphicsRow::CameraSpeed: draft.camera_speed = cycle(draft.camera_speed, camera_speeds, step); break;
         case GraphicsRow::Prompts: menu.prompts = cycle(menu.prompts, std::array{0, 1, 3, 2, 5, 4}, step); break;   // Auto, Keyboard, Xbox, PlayStation, Switch, Original
         case GraphicsRow::Controls: break;
+        case GraphicsRow::ExpRate: draft.exp_rate = cycle(draft.exp_rate, reward_rates, step); break;
+        case GraphicsRow::ZennyRate: draft.zenny_rate = cycle(draft.zenny_rate, reward_rates, step); break;
+        case GraphicsRow::FmeRate: draft.fme_rate = cycle(draft.fme_rate, reward_rates, step); break;
+        case GraphicsRow::DropRate: draft.drop_rate = cycle(draft.drop_rate, reward_rates, step); break;
         }
         applied = false;
         menu.result = GraphicsResult::Ready;

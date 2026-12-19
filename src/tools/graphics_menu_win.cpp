@@ -17,17 +17,34 @@ struct WindowsCanvas : GraphicsCanvas {
         SetDCBrushColor(dc, RGB(color >> 16, color >> 8, color));
         FillRect(dc, &area, static_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
     }
-    void label(const std::string& text, int x, int top, int w, int size, bool right) override {
+    static std::wstring wide(const std::string& text) {
         int count = MultiByteToWideChar(CP_UTF8, 0, text.data(), int(text.size()), nullptr, 0);
         std::wstring value(count, L' ');
         MultiByteToWideChar(CP_UTF8, 0, text.data(), int(text.size()), value.data(), count);
-        HFONT font = CreateFontW(-MulDiv(size, height, 360), 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE,
+        return value;
+    }
+    HFONT font(int size) const {
+        return CreateFontW(-MulDiv(size, height, 360), 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE,
             DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH, L"Segoe UI");
-        auto old = SelectObject(dc, font);
+    }
+    void label(const std::string& text, int x, int top, int w, int size, bool right) override {
+        const auto value = wide(text);
+        HFONT face = font(size);
+        auto old = SelectObject(dc, face);
         auto area = rect(x, top, w, size * 3 / 2);
-        DrawTextW(dc, value.data(), count, &area, DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX | (right ? DT_RIGHT : DT_LEFT));
+        DrawTextW(dc, value.data(), int(value.size()), &area, DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX | (right ? DT_RIGHT : DT_LEFT));
         SelectObject(dc, old);
-        DeleteObject(font);
+        DeleteObject(face);
+    }
+    int text_width(const std::string& text, int size) override {
+        const auto value = wide(text);
+        HFONT face = font(size);
+        auto old = SelectObject(dc, face);
+        SIZE extent{};
+        GetTextExtentPoint32W(dc, value.data(), int(value.size()), &extent);
+        SelectObject(dc, old);
+        DeleteObject(face);
+        return width > 0 ? (extent.cx * 480 + width - 1) / width : 0;
     }
 };
 }

@@ -6,7 +6,7 @@
 enum class GraphicsPage { Hidden, Options, Selected, Graphics, NewGameDifficulty };
 enum class GraphicsRow {
     Resolution, Scale, Filter, Aspect, VSync, Msaa, Anisotropy, Rate, ShowFps, FrameTimes,
-    Hdr, PaperWhite, Peak, Difficulty, CameraSpeed, Prompts, Controls
+    Hdr, PaperWhite, Peak, Difficulty, CameraSpeed, Prompts, Controls, ExpRate, ZennyRate, FmeRate, DropRate
 };
 struct GraphicsMenu {
     GraphicsPage page = GraphicsPage::Hidden;
@@ -16,7 +16,7 @@ struct GraphicsMenu {
     GraphicsResult result = GraphicsResult::Ready;
     int difficulty = 0;          // the Game tab's draft
     int prompts = 0;             // and its button prompt style, as controls::Style's number
-    bool host = false;           // over the paused game (F1): the Game tab is there too
+    bool host = false;           // over the paused game (F1): the Game and Rewards tabs are there too
     bool operator==(const GraphicsMenu&) const = default;
 };
 int graphics_tab_count(const GraphicsMenu& menu);
@@ -29,6 +29,7 @@ std::span<const controls::PromptRect> game_prompt_atlas(uint64_t content, int wi
 struct GraphicsCanvas {
     virtual void fill(int x, int top, int w, int h, uint32_t rgb) = 0;
     virtual void label(const std::string& text, int x, int top, int w, int size, bool right = false) = 0;
+    virtual int text_width(const std::string& text, int size) = 0;   // in the page's units, rounded up
 };
 
 void draw_graphics_menu(const GraphicsMenu& menu, GraphicsCanvas& canvas);

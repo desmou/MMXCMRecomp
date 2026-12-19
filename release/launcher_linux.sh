@@ -40,7 +40,7 @@ $app for Linux (experimental)
                        check your European Mega Man X: Command Mission disc ($serial, revision 0: .rvz, .iso, .gcm or
                        .gcz) and build the game from it
   $(basename "$0") [play] [--fullscreen] [--language=en|fr|de] [--aspect=4:3|16:9|ultrawide] [...]
-                       start the game (the default); a display setting given here is kept in graphics.cfg
+                       start the game (the default); a setting given here is kept in graphics.cfg
   $(basename "$0") rebuild     build the game again from the files the installation kept
   $(basename "$0") verify      run the game for 15 seconds without a window, as setup does at the end
   $(basename "$0") check       check that the build's tools and libraries are installed
@@ -49,8 +49,8 @@ $app for Linux (experimental)
   $(basename "$0") shortcut    add the game to the applications menu ($(basename "$0") shortcut --remove takes it away)
 
 --portable keeps the game and saves in a Data folder beside this launcher. In play, F1 opens the settings page
-(resolution, frame rate, widescreen, antialiasing, difficulty), Esc the pause box, F11 switches fullscreen, and
-Ctrl+Shift+R shows the Treasure Radar after the game has started it.
+(resolution, frame rate, widescreen, antialiasing, difficulty, battle rewards), Esc the pause box, F11 switches
+fullscreen, and Ctrl+Shift+R shows the Treasure Radar after the game has started it.
 EOF
 }
 
@@ -263,6 +263,11 @@ play() {
       --video-mode=50|--video-mode=60) changes+=(sixty_hz=$([ "$arg" = --video-mode=60 ] && echo 1 || echo 0)) ;;
       --msaa=0|--msaa=2|--msaa=4|--msaa=8) changes+=(samples="${arg#--msaa=}") ;;
       --render-scale=100|--render-scale=150|--render-scale=200) changes+=(supersampling="${arg#--render-scale=}") ;;
+      # The Rewards settings, as percentages
+      --exp-rate=100|--exp-rate=200|--exp-rate=300|--exp-rate=500|--exp-rate=1000) changes+=(exp_rate="${arg#--exp-rate=}") ;;
+      --zenny-rate=100|--zenny-rate=200|--zenny-rate=300|--zenny-rate=500|--zenny-rate=1000) changes+=(zenny_rate="${arg#--zenny-rate=}") ;;
+      --fme-rate=100|--fme-rate=200|--fme-rate=300|--fme-rate=500|--fme-rate=1000) changes+=(fme_rate="${arg#--fme-rate=}") ;;
+      --drop-rate=100|--drop-rate=200|--drop-rate=300|--drop-rate=500|--drop-rate=1000) changes+=(drop_rate="${arg#--drop-rate=}") ;;
       *) echo "Unsupported Play option $arg. Review your launch options (see recomplauncher.json for the choices)." >&2; exit 2 ;;
     esac
   done

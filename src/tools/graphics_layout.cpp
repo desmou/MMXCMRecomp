@@ -1,6 +1,5 @@
 #include "graphics_menu.h"
 #include <algorithm>
-#include <cstring>
 #include <optional>
 #include <vector>
 
@@ -46,18 +45,28 @@ const Labels strings[] = {
      "Bildformat", "VSync", "FPS-Anzeige", "Ein", "Anisotrope Filterung",
      "Renderskalierung", "Auflösungsvorgabe", "Verkleinerung", "Flächenmittel", "Bilinear", "Intern", "Ausgabe", "Framezeit-Diagramm"}
 };
-// The page's tabs. HDR output and the bindings editor exist on Windows; the Game tab only over the
-// paused game, where a change needs no trip through the game's own menus.
-constexpr const char* tab_names[][5] = {
-    {"Display", "Quality", "Frame rate", "HDR", "Game"},
-    {"Affichage", "Qualité", "Cadence", "HDR", "Jeu"},
-    {"Anzeige", "Qualität", "Bildrate", "HDR", "Spiel"}
+// The page's tabs. HDR output and the bindings editor exist on Windows; the Game and Rewards tabs only
+// over the paused game, where a change needs no trip through the game's own menus.
+constexpr const char* tab_names[][6] = {
+    {"Display", "Quality", "Frame rate", "HDR", "Game", "Rewards"},
+    {"Affichage", "Qualité", "Cadence", "HDR", "Jeu", "Gains"},
+    {"Anzeige", "Qualität", "Bildrate", "HDR", "Spiel", "Beute"}
 };
 struct GameLabels { const char *difficulty, *controls, *edit, *open, *note, *camera, *prompts, *keyboard; };
 constexpr GameLabels game_labels[] = {
     {"Difficulty", "Controls", "Edit bindings…", "Open", "The next terminal save will store your choice.", "Camera speed", "Button prompts", "Keyboard"},
     {"Difficulté", "Commandes", "Modifier les touches…", "Ouvrir", "La prochaine sauvegarde au terminal conservera ce choix.", "Vitesse de la caméra", "Icônes des touches", "Clavier"},
     {"Schwierigkeit", "Steuerung", "Belegung ändern…", "Öffnen", "Der nächste Terminal-Speicherstand übernimmt die Auswahl.", "Kamerageschwindigkeit", "Tastensymbole", "Tastatur"}
+};
+// The Rewards tab: what each defeated enemy gives, times the chosen rate, within the game's own limits.
+struct RewardLabels { const char *exp, *zenny, *fme, *drops, *note, *drop_note; };
+constexpr RewardLabels reward_labels[] = {
+    {"EXP", "Zenny", "Force Metal Energy", "Enemy drops", "Each defeated enemy gives more, up to the game's limits.",
+     "Each drop's chance is multiplied, up to 100%."},
+    {"Expérience", "Zenny", "Énergie Force Metal", "Butin des ennemis", "Chaque ennemi vaincu rapporte plus, dans les limites du jeu.",
+     "La chance de chaque butin est multipliée, jusqu’à 100 %."},
+    {"Erfahrung", "Zenny", "Force-Metal-Energie", "Gegnerbeute", "Besiegte Gegner geben mehr, bis zu den Grenzen des Spiels.",
+     "Die Chance jeder Beute wird vervielfacht, bis zu 100 %."}
 };
 using enum GraphicsRow;
 constexpr GraphicsRow display_rows[] = {Resolution, Scale, Filter, Aspect, VSync};
@@ -69,13 +78,17 @@ constexpr GraphicsRow game_rows[] = {Difficulty, CameraSpeed, Prompts, Controls}
 #else
 constexpr GraphicsRow game_rows[] = {Difficulty, CameraSpeed, Prompts};
 #endif
+constexpr GraphicsRow reward_rows[] = {ExpRate, ZennyRate, FmeRate, DropRate};
 struct Tab { int name; std::span<const GraphicsRow> rows; };
 std::vector<Tab> tabs_of(const GraphicsMenu& menu) {
     std::vector<Tab> tabs = {{0, display_rows}, {1, quality_rows}, {2, rate_rows}};
 #ifdef _WIN32
     tabs.push_back({3, hdr_rows});
 #endif
-    if (menu.host) tabs.push_back({4, game_rows});
+    if (menu.host) {
+        tabs.push_back({4, game_rows});
+        tabs.push_back({5, reward_rows});
+    }
     return tabs;
 }
 }
@@ -110,25 +123,34 @@ void draw_graphics_menu(const GraphicsMenu& menu, GraphicsCanvas& canvas) {
         canvas.fill(0, 0, 480, 42, 0x202c40);
         const auto& prompts = controls::prompt_labels();
         const auto tabs = tabs_of(menu);
-        // Each tab is as wide as its name needs: the strip's 340 units are shared by length.
+        // Each tab is as wide as its name, and the strip's 340 units left over are shared equally. Names that
+        // do not fit at size 12 are drawn smaller.
         const int count = static_cast<int>(tabs.size());
-        const auto weight = [&](int i) { return static_cast<int>(std::strlen(tab_names[menu.language][tabs[i].name])) + 3; };
-        int total = 0;
-        for (int i = 0; i < count; ++i) total += weight(i);
+        std::vector<int> widths(count);
+        int name_size = 12, spare = 0;
+        for (;; --name_size) {
+            spare = 340;
+            for (int i = 0; i < count; ++i) spare -= widths[i] = canvas.text_width(tab_names[menu.language][tabs[i].name], name_size) + 12;
+            if (spare >= 0 || name_size == 9) break;
+        }
         canvas.label(prompts[controls::L], 6, 13, 60, 11);
         canvas.label(prompts[controls::R], 414, 13, 60, 11, true);
-        for (int i = 0, before = 0; i < count; before += weight(i++)) {
-            const int x = 70 + 340 * before / total, width = 340 * weight(i) / total;
+        for (int i = 0, x = 70; i < count; x += widths[i++]) {
+            widths[i] += spare * (i + 1) / count - spare * i / count;
             if (i == menu.tab) {
-                canvas.fill(x, 7, width - 4, 30, 0x344e40);
-                canvas.fill(x, 34, width - 4, 3, 0xcbff98);
+                canvas.fill(x, 7, widths[i] - 4, 30, 0x344e40);
+                canvas.fill(x, 34, widths[i] - 4, 3, 0xcbff98);
             }
-            canvas.label(tab_names[menu.language][tabs[i].name], x + 6, 12, width - 12, 12);
+            canvas.label(tab_names[menu.language][tabs[i].name], x + 6, 12 + (18 - name_size * 3 / 2) / 2, widths[i] - 12, name_size);
         }
         static constexpr const char* hdr_names[][3] = {{"HDR output","Paper white","Peak brightness"},{"Sortie HDR","Blanc de référence","Luminosité maximale"},{"HDR-Ausgabe","Referenzweiß","Spitzenhelligkeit"}};
         const auto& hdr=hdr_names[menu.language];
         const auto& game = game_labels[menu.language];
+        const auto& rewards = reward_labels[menu.language];
         const auto s = menu.draft;
+        const auto rate = [&](int percent) -> std::string {
+            return percent == 100 ? t.original : std::to_string(percent / 100) + "×";
+        };
         const auto name = [&](GraphicsRow r) -> std::string {
             switch (r) {
             case GraphicsRow::Resolution: return t.resolution;
@@ -148,6 +170,10 @@ void draw_graphics_menu(const GraphicsMenu& menu, GraphicsCanvas& canvas) {
             case GraphicsRow::CameraSpeed: return game.camera;
             case GraphicsRow::Prompts: return game.prompts;
             case GraphicsRow::Controls: return game.controls;
+            case GraphicsRow::ExpRate: return rewards.exp;
+            case GraphicsRow::ZennyRate: return rewards.zenny;
+            case GraphicsRow::FmeRate: return rewards.fme;
+            case GraphicsRow::DropRate: return rewards.drops;
             }
             return {};
         };
@@ -179,6 +205,10 @@ void draw_graphics_menu(const GraphicsMenu& menu, GraphicsCanvas& canvas) {
                 return menu.prompts == 1 ? game.keyboard : menu.prompts == 2 ? "PlayStation" : menu.prompts == 3 ? "Xbox" :
                        menu.prompts == 4 ? t.original : menu.prompts == 5 ? "Switch" : "Auto";
             case GraphicsRow::Controls: return game.edit;
+            case GraphicsRow::ExpRate: return rate(s.exp_rate);
+            case GraphicsRow::ZennyRate: return rate(s.zenny_rate);
+            case GraphicsRow::FmeRate: return rate(s.fme_rate);
+            case GraphicsRow::DropRate: return rate(s.drop_rate);
             }
             return {};
         };
@@ -205,8 +235,16 @@ void draw_graphics_menu(const GraphicsMenu& menu, GraphicsCanvas& canvas) {
         case GraphicsResult::SaveFailed: result = t.save_failed; break;
         case GraphicsResult::Ready: break;
         }
+        // A note under the rows, at size 14 or smaller until it fits on its line.
+        const auto note = [&](const char* text) {
+            int size = 14;
+            while (size > 10 && canvas.text_width(text, size) > 436) --size;
+            canvas.label(text, 24, 269 + (21 - size * 3 / 2) / 2, 436, size);
+        };
         if (tabs[menu.tab].name == 4) {
-            if (current == GraphicsRow::Difficulty) canvas.label(game.note, 24, 269, 436, 14);
+            if (current == GraphicsRow::Difficulty) note(game.note);
+        } else if (tabs[menu.tab].name == 5) {
+            note(current == GraphicsRow::DropRate ? rewards.drop_note : rewards.note);
         } else {
             const auto dims = video_picture_size(s);
             auto size = [](int w, int h) { return std::to_string(w) + "×" + std::to_string(h); };

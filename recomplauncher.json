@@ -21,13 +21,13 @@
     "label": "Download build tools and build the game from your disc",
     "keeps_copy": true,
     "done": [
-      "{data}/Installations/87a6225255ed9dfb/GXRP08/ready",
-      "{data}/Installations/87a6225255ed9dfb/GXRP08/extract/sys/main.dol",
-      "{data}/Installations/87a6225255ed9dfb/GXRP08/generated/symbols.tsv",
-      "{data}/Installations/87a6225255ed9dfb/GXRP08/extract/files/data/rkrpg_1.fst",
-      "{data}/Installations/87a6225255ed9dfb/GXRP08/fonts/dsp_coef.bin",
-      "{data}/Installations/87a6225255ed9dfb/GXRP08/fonts/font_western.bin",
-      "{data}/Installations/87a6225255ed9dfb/GXRP08/fonts/font_japanese.bin"
+      "{data}/Installations/248ed5dd8d4186c2/GXRP08/ready",
+      "{data}/Installations/248ed5dd8d4186c2/GXRP08/extract/sys/main.dol",
+      "{data}/Installations/248ed5dd8d4186c2/GXRP08/generated/symbols.tsv",
+      "{data}/Installations/248ed5dd8d4186c2/GXRP08/extract/files/data/rkrpg_1.fst",
+      "{data}/Installations/248ed5dd8d4186c2/GXRP08/fonts/dsp_coef.bin",
+      "{data}/Installations/248ed5dd8d4186c2/GXRP08/fonts/font_western.bin",
+      "{data}/Installations/248ed5dd8d4186c2/GXRP08/fonts/font_japanese.bin"
     ]
   },
   "saves": ["{data}/Memory Cards/GXRP08.raw", "{data}/keys.txt", "{data}/graphics.cfg"],
@@ -112,6 +112,67 @@
         {"label": "In-game setting", "args": []},
         {"label": "Off", "args": ["--vsync=off"]},
         {"label": "On", "args": ["--vsync=on"]}
+      ]
+    }
+,
+    {
+      "id": "exp",
+      "label": "EXP",
+      "group": "Rewards",
+      "help": "Multiplies the EXP each defeated enemy gives, up to the game's limits.",
+      "in": "args",
+      "choices": [
+        {"label": "In-game setting", "args": []},
+        {"label": "Original", "args": ["--exp-rate=100"]},
+        {"label": "2×", "args": ["--exp-rate=200"]},
+        {"label": "3×", "args": ["--exp-rate=300"]},
+        {"label": "5×", "args": ["--exp-rate=500"]},
+        {"label": "10×", "args": ["--exp-rate=1000"]}
+      ]
+    },
+    {
+      "id": "zenny",
+      "label": "Zenny",
+      "group": "Rewards",
+      "help": "Multiplies the Zenny each defeated enemy gives, up to the game's limits.",
+      "in": "args",
+      "choices": [
+        {"label": "In-game setting", "args": []},
+        {"label": "Original", "args": ["--zenny-rate=100"]},
+        {"label": "2×", "args": ["--zenny-rate=200"]},
+        {"label": "3×", "args": ["--zenny-rate=300"]},
+        {"label": "5×", "args": ["--zenny-rate=500"]},
+        {"label": "10×", "args": ["--zenny-rate=1000"]}
+      ]
+    },
+    {
+      "id": "fme",
+      "label": "Force Metal Energy",
+      "group": "Rewards",
+      "help": "Multiplies the Force Metal Energy each defeated enemy gives, which the Force Metal Generator spends.",
+      "in": "args",
+      "choices": [
+        {"label": "In-game setting", "args": []},
+        {"label": "Original", "args": ["--fme-rate=100"]},
+        {"label": "2×", "args": ["--fme-rate=200"]},
+        {"label": "3×", "args": ["--fme-rate=300"]},
+        {"label": "5×", "args": ["--fme-rate=500"]},
+        {"label": "10×", "args": ["--fme-rate=1000"]}
+      ]
+    },
+    {
+      "id": "drops",
+      "label": "Enemy drops",
+      "group": "Rewards",
+      "help": "Multiplies the chance of each enemy drop (items, weapons and Force Metals), up to 100%.",
+      "in": "args",
+      "choices": [
+        {"label": "In-game setting", "args": []},
+        {"label": "Original", "args": ["--drop-rate=100"]},
+        {"label": "2×", "args": ["--drop-rate=200"]},
+        {"label": "3×", "args": ["--drop-rate=300"]},
+        {"label": "5×", "args": ["--drop-rate=500"]},
+        {"label": "10×", "args": ["--drop-rate=1000"]}
       ]
     }
   ],

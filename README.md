@@ -95,7 +95,7 @@ With the game and launcher closed, back up `Memory Cards\GXRP08.raw`, `keys.txt`
 
 ## Graphics
 
-Press **F1** during play to open the settings over the paused game, or choose **Esc → Graphics**. The page has the tabs **Display**, **Quality**, **Frame rate**, **HDR** and **Game**; your GameCube **L** and **R** bindings (the controller's shoulder buttons) move between them. Press your **A** binding to apply and **B** to go back. The **Game** tab changes the current campaign's difficulty, sets the **Camera speed** (how fast the camera stick turns the view while exploring: Original, 1.5× or 2×), chooses the **Button prompts** and opens the bindings editor. The graphics tabs are also under **Options → Graphics…** at the title screen and in Camp.
+Press **F1** during play to open the settings over the paused game, or choose **Esc → Graphics**. The page has the tabs **Display**, **Quality**, **Frame rate**, **HDR**, **Game** and **Rewards**; your GameCube **L** and **R** bindings (the controller's shoulder buttons) move between them. Press your **A** binding to apply and **B** to go back. The **Game** tab changes the current campaign's difficulty, sets the **Camera speed** (how fast the camera stick turns the view while exploring: Original, 1.5× or 2×), chooses the **Button prompts** and opens the bindings editor. The **Rewards** tab sets the [battle rewards](#battle-rewards). The graphics tabs are also under **Options → Graphics…** at the title screen and in Camp.
 
 The game runs in the European disc’s own 60 Hz mode. It draws 60 frames per second and plays at the same speed as in the disc’s 50 Hz mode.
 
@@ -136,16 +136,9 @@ The original enemy speed cap and European Action Trigger input timing apply in e
 
 ### Battle rewards
 
-If you have played the game before and want less grinding, four lines in `graphics.cfg` multiply what defeated enemies give. Close the game and open `graphics.cfg` with Notepad. It is in your [player data folder](#saves-and-removal), or in `recompdata` for RecompLauncher. Add any of these lines at the end and save:
+If you have played the game before and want less grinding, four settings multiply what each defeated enemy gives: **EXP**, **Zenny**, **Force Metal Energy** (FME, which the Force Metal Generator spends to make new Force Metals) and **Enemy drops**, the chance of each enemy's item, weapon or Force Metal drop. Each offers Original, 2×, 3×, 5× and 10×. Set them on the settings page's **Rewards** tab during play, under **Game settings → Rewards** in the launcher, or in RecompLauncher's game settings. A change applies from the next defeated enemy.
 
-```text
-exp_rate 200
-zenny_rate 300
-fme_rate 200
-drop_rate 500
-```
-
-Each value is a percentage from 100 to 1000: `200` doubles the reward and `1000` gives ten times as much. `exp_rate` multiplies the EXP, `zenny_rate` the Zenny and `fme_rate` the Force Metal Energy (FME) that each enemy gives, which is spent to make new Force Metals. `drop_rate` multiplies each enemy's chance to drop an item, weapon or Force Metal, up to a certain drop. The game's own limits still apply, such as 999,999 of each reward per battle and nine of each item. Treasure chests and shops are unchanged, and saves stay ordinary memory-card saves. Delete a line to return to the disc's values. If the file is missing, apply a change in **Options → Graphics…** first.
+The game's own limits still apply: 999,999 of each reward per battle, a drop chance of at most 100% and nine of each item. Treasure chests and shops are unchanged, and saves stay ordinary memory-card saves.
 
 ## Creating a texture pack
 

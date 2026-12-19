@@ -81,6 +81,15 @@ struct FreeTypeCanvas : GraphicsCanvas {
                 p[0] = uint8_t(rgb >> 16); p[1] = uint8_t(rgb >> 8); p[2] = uint8_t(rgb); p[3] = 255;
             }
     }
+    int text_width(const std::string& text, int size) override {
+        FT_Face f = menu_face();
+        const int pixel_size = int(int64_t(size) * height / 360);
+        if (!f || pixel_size <= 0 || width <= 0 || FT_Set_Pixel_Sizes(f, 0, pixel_size)) return 0;
+        long advance = 0;
+        for (size_t i = 0; i < text.size();)
+            if (!FT_Load_Char(f, next_code_point(text, i), FT_LOAD_DEFAULT)) advance += f->glyph->advance.x;
+        return int((((advance + 63) >> 6) * 480 + width - 1) / width);
+    }
     // White text, one line, centred in a box 1.5 times the size high and clipped to it.
     void label(const std::string& text, int x, int top, int w, int size, bool right) override {
         FT_Face f = menu_face();
