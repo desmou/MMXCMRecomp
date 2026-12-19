@@ -35,3 +35,4 @@ set_load_data__FP9CARD_WORK
 btl_damage__Fiiii
 b_get_speed__FP11BTL_FIGHTER
 b_get_pl_we_add__Fiiiii
+b_enemy_bonus__FP11BTL_FIGHTER  # each defeated enemy's rewards: the exp_rate, zenny_rate, fme_rate and drop_rate keys

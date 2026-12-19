@@ -134,6 +134,19 @@ Choose a mode after **New Game**. Press **A** to start or **B** to return. **Esc
 
 The original enemy speed cap and European Action Trigger input timing apply in every mode.
 
+### Battle rewards
+
+If you have played the game before and want less grinding, four lines in `graphics.cfg` multiply what defeated enemies give. Close the game and open `graphics.cfg` with Notepad. It is in your [player data folder](#saves-and-removal), or in `recompdata` for RecompLauncher. Add any of these lines at the end and save:
+
+```text
+exp_rate 200
+zenny_rate 300
+fme_rate 200
+drop_rate 500
+```
+
+Each value is a percentage from 100 to 1000: `200` doubles the reward and `1000` gives ten times as much. `exp_rate` multiplies the EXP, `zenny_rate` the Zenny and `fme_rate` the Force Metal Energy (FME) that each enemy gives, which is spent to make new Force Metals. `drop_rate` multiplies each enemy's chance to drop an item, weapon or Force Metal, up to a certain drop. The game's own limits still apply, such as 999,999 of each reward per battle and nine of each item. Treasure chests and shops are unchanged, and saves stay ordinary memory-card saves. Delete a line to return to the disc's values. If the file is missing, apply a change in **Options → Graphics…** first.
+
 ## Creating a texture pack
 
 1. Enable **Export original textures for pack creation**, play the scene and open `Texture Packs/Originals` beside your graphics preferences. Keep disc exports private.

@@ -30,8 +30,8 @@ include("${CMAKE_CURRENT_LIST_DIR}/radar.cmake")
 add_library(mmxcm-radar-link STATIC ${CMAKE_CURRENT_LIST_DIR}/radar_link.cpp
     ${CMAKE_CURRENT_LIST_DIR}/${radar_backend})
 add_library(mmxcm-graphics STATIC ${CMAKE_CURRENT_LIST_DIR}/graphics_menu.cpp ${CMAKE_CURRENT_LIST_DIR}/difficulty.cpp
-    ${CMAKE_CURRENT_LIST_DIR}/game_prompts.cpp ${CMAKE_CURRENT_LIST_DIR}/graphics_layout.cpp
-    ${CMAKE_CURRENT_LIST_DIR}/${graphics_backend})
+    ${CMAKE_CURRENT_LIST_DIR}/rewards.cpp ${CMAKE_CURRENT_LIST_DIR}/game_prompts.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/graphics_layout.cpp ${CMAKE_CURRENT_LIST_DIR}/${graphics_backend})
 foreach(target mmxcm-radar-link mmxcm-graphics)
     target_include_directories(${target} PRIVATE "${WIIKIT_RUNTIME}")
 endforeach()

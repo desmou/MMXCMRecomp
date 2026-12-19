@@ -21,6 +21,10 @@ struct GraphicsSettings {
     int new_game_difficulty = 0;
     bool sixty_hz = true;  // the disc's own 60 Hz video mode, entered as the game starts; false is the 50 Hz fallback, with no menu entry
     int camera_speed = 100; // percent of the game's own turning speed for the field camera
+    int exp_rate = 100;     // percent of the EXP, Zenny, Force Metal Energy and drop chances defeated enemies give,
+    int zenny_rate = 100;   // 100 to 1000; no menu entry
+    int fme_rate = 100;
+    int drop_rate = 100;
     bool operator==(const GraphicsSettings&) const = default;
 };
 
@@ -28,6 +32,7 @@ inline constexpr std::array anisotropy_levels{1, 2, 4, 8, 16};
 inline constexpr std::array render_percentages{0, 100, 150, 200};
 inline constexpr std::array camera_speeds{100, 150, 200};
 inline bool valid_camera_speed(int value) { return value == 100 || value == 150 || value == 200; }
+inline bool valid_reward_rate(int value) { return value >= 100 && value <= 1000; }
 inline constexpr std::array msaa_levels{0, 2, 4, 8};
 inline constexpr std::array paper_white_levels{80, 100, 120, 160, 200, 250, 300, 400};
 inline constexpr std::array peak_levels{0, 400, 600, 800, 1000, 1200, 1500, 2000, 4000};
@@ -84,6 +89,10 @@ inline GraphicsSettings read_graphics_settings(std::istream& input) {
         if (key == "sixty_hz" && (value == 0 || value == 1)) s.sixty_hz = value != 0;
         if (key == "camera_speed" && valid_camera_speed(value)) s.camera_speed = value;
         if (key == "ultrawide" && (value == 0 || value == 1)) s.ultrawide = value != 0;
+        if (key == "exp_rate" && valid_reward_rate(value)) s.exp_rate = value;
+        if (key == "zenny_rate" && valid_reward_rate(value)) s.zenny_rate = value;
+        if (key == "fme_rate" && valid_reward_rate(value)) s.fme_rate = value;
+        if (key == "drop_rate" && valid_reward_rate(value)) s.drop_rate = value;
     }
     // Older builds read only the widescreen flag, and show 16:9.
     if (!s.widescreen) s.ultrawide = false;
@@ -94,7 +103,8 @@ inline std::string graphics_settings_text(const GraphicsSettings& s) {
     std::string text = "MMXCM-graphics-v1\n" + std::to_string(s.height) + " " +
                        std::to_string(s.samples) + " " + std::to_string(s.rate) + "\n";
     if (s.widescreen || s.vsync || s.show_fps || s.anisotropy > 1 || s.supersampling || s.linear_downsample || s.show_frame_times ||
-        s.hdr || s.paper_white != 200 || s.peak_nits || s.new_game_difficulty || !s.sixty_hz || s.camera_speed != 100 || s.ultrawide)
+        s.hdr || s.paper_white != 200 || s.peak_nits || s.new_game_difficulty || !s.sixty_hz || s.camera_speed != 100 || s.ultrawide ||
+        s.exp_rate != 100 || s.zenny_rate != 100 || s.fme_rate != 100 || s.drop_rate != 100)
         text += std::to_string(s.widescreen) + " " + std::to_string(s.vsync) + " " + std::to_string(s.show_fps) + "\n";
     if (s.anisotropy > 1) text += "anisotropy " + std::to_string(s.anisotropy) + "\n";
     if (s.supersampling) text += "supersampling " + std::to_string(s.supersampling) + "\n";
@@ -107,5 +117,9 @@ inline std::string graphics_settings_text(const GraphicsSettings& s) {
     if (!s.sixty_hz) text += "sixty_hz 0\n";
     if (s.camera_speed != 100) text += "camera_speed " + std::to_string(s.camera_speed) + "\n";
     if (s.widescreen && s.ultrawide) text += "ultrawide 1\n";
+    if (s.exp_rate != 100) text += "exp_rate " + std::to_string(s.exp_rate) + "\n";
+    if (s.zenny_rate != 100) text += "zenny_rate " + std::to_string(s.zenny_rate) + "\n";
+    if (s.fme_rate != 100) text += "fme_rate " + std::to_string(s.fme_rate) + "\n";
+    if (s.drop_rate != 100) text += "drop_rate " + std::to_string(s.drop_rate) + "\n";
     return text;
 }

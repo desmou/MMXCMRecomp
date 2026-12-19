@@ -156,7 +156,7 @@ set_graphics() {
     BEGIN {
       height = 0; samples = 0; rate = 0; v["widescreen"] = 0; v["vsync"] = 0; v["show_fps"] = 0
       split("anisotropy 1 supersampling 0 linear_downsample 0 frame_times 0 hdr 0 paper_white 200 peak_nits 0 " \
-            "new_game_difficulty 0 sixty_hz 1 camera_speed 100 ultrawide 0", d, " ")
+            "new_game_difficulty 0 sixty_hz 1 camera_speed 100 ultrawide 0 exp_rate 100 zenny_rate 100 fme_rate 100 drop_rate 100", d, " ")
       for (i = 1; i in d; i += 2) v[d[i]] = d[i + 1]
     }
     NR == 1 { valid = $0 == "MMXCM-graphics-v1"; next }
@@ -179,7 +179,8 @@ set_graphics() {
       print height " " samples " " rate
       if (v["widescreen"] || v["vsync"] || v["show_fps"] || v["anisotropy"] > 1 || v["supersampling"] || v["linear_downsample"] ||
           v["frame_times"] || v["hdr"] || v["paper_white"] != 200 || v["peak_nits"] || v["new_game_difficulty"] ||
-          !v["sixty_hz"] || v["camera_speed"] != 100 || v["ultrawide"])
+          !v["sixty_hz"] || v["camera_speed"] != 100 || v["ultrawide"] || v["exp_rate"] != 100 || v["zenny_rate"] != 100 ||
+          v["fme_rate"] != 100 || v["drop_rate"] != 100)
         print v["widescreen"] " " v["vsync"] " " v["show_fps"]
       if (v["anisotropy"] > 1) print "anisotropy " v["anisotropy"]
       if (v["supersampling"]) print "supersampling " v["supersampling"]
@@ -192,6 +193,10 @@ set_graphics() {
       if (!v["sixty_hz"]) print "sixty_hz 0"
       if (v["camera_speed"] != 100) print "camera_speed " v["camera_speed"]
       if (v["widescreen"] && v["ultrawide"]) print "ultrawide 1"
+      if (v["exp_rate"] != 100) print "exp_rate " v["exp_rate"]
+      if (v["zenny_rate"] != 100) print "zenny_rate " v["zenny_rate"]
+      if (v["fme_rate"] != 100) print "fme_rate " v["fme_rate"]
+      if (v["drop_rate"] != 100) print "drop_rate " v["drop_rate"]
     }' "$input" || true)"
   [ -n "$text" ] || return 1
   if [ ! -f "$file" ] || [ "$text" != "$(cat "$file")" ]; then
