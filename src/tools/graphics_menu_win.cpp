@@ -14,7 +14,7 @@ struct WindowsCanvas : GraphicsCanvas {
     }
     void fill(int x, int top, int w, int h, uint32_t color) override {
         auto area = rect(x, top, w, h);
-        SetDCBrushColor(dc, RGB(color >> 16, color >> 8, color));
+        SetDCBrushColor(dc, RGB(color >> 16, (color >> 8) & 0xff, color & 0xff));
         FillRect(dc, &area, static_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
     }
     static std::wstring wide(const std::string& text) {
@@ -27,10 +27,11 @@ struct WindowsCanvas : GraphicsCanvas {
         return CreateFontW(-MulDiv(size, height, 360), 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE,
             DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH, L"Segoe UI");
     }
-    void label(const std::string& text, int x, int top, int w, int size, bool right) override {
+    void label(const std::string& text, int x, int top, int w, int size, bool right, uint32_t rgb) override {
         const auto value = wide(text);
         HFONT face = font(size);
         auto old = SelectObject(dc, face);
+        SetTextColor(dc, RGB(rgb >> 16, (rgb >> 8) & 0xff, rgb & 0xff));
         auto area = rect(x, top, w, size * 3 / 2);
         DrawTextW(dc, value.data(), int(value.size()), &area, DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX | (right ? DT_RIGHT : DT_LEFT));
         SelectObject(dc, old);

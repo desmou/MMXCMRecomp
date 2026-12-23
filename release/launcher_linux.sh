@@ -48,9 +48,9 @@ $app for Linux (experimental)
   $(basename "$0") folders     show where the game, saves and logs are
   $(basename "$0") shortcut    add the game to the applications menu ($(basename "$0") shortcut --remove takes it away)
 
---portable keeps the game and saves in a Data folder beside this launcher. In play, F1 opens the settings page
-(Gameplay, Controls, Display, Graphics and Interface), Esc the pause box, F11 switches fullscreen, and Ctrl+Shift+R
-shows the Treasure Radar after the game has started it.
+--portable keeps the game and saves in a Data folder beside this launcher. In play, F1 or Esc opens the quick menu
+(Gameplay, Controls, Display, Graphics and Interface), F11 switches fullscreen, and Ctrl+Shift+R shows the Treasure
+Radar after the game has started it.
 EOF
 }
 
@@ -258,7 +258,7 @@ play() {
   local window=() window_choice=0 changes=() options=() resolution=0 scale=0 arg language
   for arg in "$@"; do
     case "$arg" in
-      # Window mode and Language are kept in graphics.cfg, where the game's settings page keeps them
+      # Window mode and Language are kept in graphics.cfg, where the game's quick menu keeps them
       --fullscreen) changes+=(fullscreen=1); window_choice=1 ;;
       --window|--windowed) changes+=(fullscreen=0); window_choice=1 ;;
       --language=en) changes+=(language=0) ;;
@@ -306,7 +306,7 @@ play() {
       *) echo "Unsupported Play option $arg. Review your launch options (see recomplauncher.json for the choices)." >&2; exit 2 ;;
     esac
   done
-  # An internal resolution turns the render scale off, as on the settings page.
+  # An internal resolution turns the render scale off, as in the quick menu.
   [ "$resolution" = 0 ] || [ "$scale" = 1 ] || changes+=(supersampling=0)
   [ ${#changes[@]} -eq 0 ] || set_graphics "${changes[@]}" || { echo "Could not save the settings to $data/graphics.cfg" >&2; exit 1; }
   # Big Picture opens fullscreen for this run, unless a Window mode was given

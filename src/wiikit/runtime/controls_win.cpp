@@ -70,8 +70,8 @@ void save_file(const fs::path& path, const std::string& original, const std::str
 }
 const char* const mouse_names[] = {"Mouse Left", "Mouse Middle", "Mouse Right", "Mouse X1", "Mouse X2"};
 bool available_key(SDL_Scancode s) {
-    return s != SDL_SCANCODE_UNKNOWN && s != SDL_SCANCODE_ESCAPE && s != SDL_SCANCODE_F1 && s != SDL_SCANCODE_F11 &&
-           s != SDL_SCANCODE_F12;
+    // Esc and F1 to F12 are kept for the quick menu, fullscreen and the program (IN_GAME_MENU.md)
+    return s != SDL_SCANCODE_UNKNOWN && s != SDL_SCANCODE_ESCAPE && !(s >= SDL_SCANCODE_F1 && s <= SDL_SCANCODE_F12);
 }
 std::string key_label(const std::string& name) {
     if (name.starts_with("Scancode ")) {
@@ -311,7 +311,7 @@ struct Editor {
                                 reinterpret_cast<LPARAM>(wide(style_labels[int(style_order[i])]).c_str()));
             if (style_order[i] == draft.prompt_style()) SendDlgItemMessageW(h, IDC_PROMPT_STYLE, CB_SETCURSEL, i, 0);
         }
-        // Stick dead zone: the settings page's, the launcher's and RecompLauncher's choices. A value the file holds
+        // Stick dead zone: the quick menu's, the launcher's and RecompLauncher's choices. A value the file holds
         // otherwise is listed too, so Save keeps it.
         const int zone = draft.dead_zone_percent();
         std::vector<int> zones(dead_zone_levels.begin(), dead_zone_levels.end());

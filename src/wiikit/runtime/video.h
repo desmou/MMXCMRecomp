@@ -117,7 +117,8 @@ void video_install_graphics(const char* app_name, GraphicsOverlay overlay, contr
 GraphicsStatus video_graphics_status();
 void video_preview_samples(const GraphicsSettings& draft);
 bool video_hdr_active();
-int video_install_difficulty(const char* app_name, int (*current)(), void (*choose)(int));
+// The saved difficulty, read before the window opens
+int video_install_difficulty(const char* app_name);
 void video_difficulty_notice(const char* event, int mode);
 struct PictureSize {
     int internal_w, internal_h, output_w, output_h;
@@ -126,22 +127,52 @@ struct PictureSize {
 // Input and output picture excluding letterbox bars, in physical pixels.
 PictureSize video_picture_size(const GraphicsSettings& draft);
 void video_apply_graphics(GraphicsSettings settings);
-// A settings page over the paused game. F1 opens it at any time, and so does the pause box; F1,
-// Esc or the page itself close it. The game paints it with its overlay. open: called on the
-// window's thread; false while the game shows the page itself. input: the page's presses, new
-// ones and those that repeat while held; false once the page has closed.
-// SETTINGS_PREVIOUS and SETTINGS_NEXT are the shoulder buttons: the page's tabs.
+// The quick menu over the paused game (recomp-launcher's docs/IN_GAME_MENU.md). F1 and Esc open and close it, and so
+// do a controller's Guide and Back + Start. The game paints it with its overlay. open: called on the window's thread.
+// input: the menu's actions, new ones and those that repeat while held; false once the menu has closed.
+// The keys are the standard's: arrows, Enter or Space (OK), Backspace (back), Q and E (tabs), Delete (default); on a
+// controller the D-pad or left stick, the bottom, right and left face buttons and the shoulder buttons.
 enum : uint16_t {
     SETTINGS_UP = 1, SETTINGS_DOWN = 2, SETTINGS_LEFT = 4, SETTINGS_RIGHT = 8, SETTINGS_ACCEPT = 16, SETTINGS_BACK = 32,
-    SETTINGS_PREVIOUS = 64, SETTINGS_NEXT = 128
+    SETTINGS_PREVIOUS = 64, SETTINGS_NEXT = 128, SETTINGS_DEFAULT = 256, SETTINGS_CLOSE = 512
+};
+struct SettingsInput {
+    uint16_t pressed = 0, repeating = 0;
+    std::string key;           // a key or mouse button just pressed, by its key-file name, for a keys page to bind
+    std::string pad;           // a controller button or stick direction just pressed, by its key-file name
+    float x = -1, y = -1;      // where the pointer moved to on the 480 x 360 page; -1 when it did not move
+    bool click = false, right_click = false;
+    int wheel = 0;             // rows down (positive) or up
 };
 struct SettingsPage {
     bool (*open)() = nullptr;
-    bool (*input)(uint16_t pressed, uint16_t repeating) = nullptr;
+    bool (*input)(const SettingsInput& input) = nullptr;
 };
 void video_install_settings_page(SettingsPage page);
-// The bindings editor, as the pause box opens it. For the settings page's input, on the window's thread.
-void video_edit_controls();
+// The game's own Options menu opens the quick menu too: from any thread.
+void video_open_quick_menu();
+// Quit game, from the quick menu.
+void video_quit();
+// A message over the game for about 2 seconds, 5 when something failed; while the quick menu is open it shows in
+// the menu's description area. The game's painter words it in the game's language.
+enum class MessageKind : int { None, Difficulty, WindowMode, Language, SaveFailed, KeysFailed, KeyKept, Bound };
+struct VideoMessage {
+    MessageKind kind = MessageKind::None;
+    int value = 0;             // a choice's number, a control's, or for KeyKept what keeps it (0 menu, 1 fullscreen, 2 the program)
+    std::string detail;        // a key's or button's name
+    bool failed = false;
+    bool operator==(const VideoMessage&) const = default;
+};
+void video_show_message(const VideoMessage& message);
+VideoMessage video_message();  // the one showing now, or MessageKind::None
+// The quick menu's keys pages: each GameCube control's keys and mouse buttons, or controller inputs, by their key-file
+// names. Binding replaces a control's inputs; false when the key file could not be saved. On the window's thread.
+std::array<std::string, controls::Count> video_bindings(bool controller);
+bool video_bind(bool controller, int action, const std::string& input);
+bool video_default_binding(bool controller, int action);
+std::string video_default_bindings(bool controller, int action);
+// The controller's button names: controls::Style's PlayStation, Xbox or Switch, as Button prompts draws them.
+int video_controller_style();
 // The key file's Button prompts (controls::Style's number), Stick dead zone (percent) and Invert horizontal
 // camera. Setting them rewrites that file and repaints the prompts. Both on the window's thread.
 struct KeyPreferences {
@@ -176,7 +207,7 @@ ClassicState video_classic(int chan);
 void video_set_rumble(int chan, bool on);
 // Relative mouse, for a port that turns the mouse's motion into a stick or a
 // view: the cursor is captured while the window has the focus (released for
-// the pause box), and the motion is summed until taken.
+// the quick menu), and the motion is summed until taken.
 void video_set_relative_mouse(bool on);
 void video_take_mouse_motion(float& dx, float& dy);
 

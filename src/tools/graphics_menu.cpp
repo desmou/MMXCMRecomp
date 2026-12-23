@@ -13,7 +13,6 @@ namespace {
 // subwin_config_menu; the title parent, in particular, handles B itself.
 constexpr uint32_t menu_pad = 0x80478580, menu_language = 0x804a3934;
 constexpr uint16_t up = 8, down = 4, left = 1, right = 2, accept = 0x100, back = 0x200;
-constexpr uint16_t previous_tab = 0x40, next_tab = 0x20;      // L and R
 PPCFunc title_original, title_options_original, camp_original, options_original;
 PPCFunc movie_original, camera_original, battle_camera_original, si_response_original, field_eye_original;
 
@@ -44,14 +43,13 @@ void turn_field_camera(int percent) {
 }
 PPCFunc mode_question_original, archive_sync, end_task;
 GraphicsMenu menu, published;
-// The same page over a paused game, from F1 or the pause box. The window's thread owns it.
+// The quick menu over a paused game. The window's thread owns it.
 GraphicsMenu host_menu;
-bool host_shown = false, host_applied = false;
+bool host_shown = false;
 std::mutex publish_mutex;
 uint32_t owner = 0;
 bool visited = false;
 uint16_t pressed, repeating;
-bool applied = false;
 
 struct MuteMenuInput {
     uint16_t edge = ld16(menu_pad + 2), repeat = ld16(menu_pad + 4);
@@ -71,136 +69,239 @@ template<size_t N> int cycle(int value, const std::array<int, N>& choices, int s
     return choices[(index + step + count) % count];
 }
 
-// False when Back leaves the page.
-bool edit_page(GraphicsMenu& menu, bool& applied, uint16_t pressed, uint16_t repeating) {
-    const auto status = video_graphics_status();
-    menu.result = applied ? status.result : GraphicsResult::Ready;
-    if (applied && status.result == GraphicsResult::LowerSamples) menu.draft.samples = status.active.samples;
-    const auto rows = graphics_tab_rows(menu);
-    const int count = static_cast<int>(rows.size());
-    const GraphicsRow row = rows[menu.row];
-    const bool opens = row == GraphicsRow::Controls || row == GraphicsRow::Cheats;   // rows that open a page
-    if (pressed & back) {
-        if (!menu.cheats) return false;
-        // Back from the Cheats page to its row on Gameplay
-        menu.cheats = false;
-        const auto gameplay = graphics_tab_rows(menu);
-        menu.row = static_cast<int>(std::find(gameplay.begin(), gameplay.end(), GraphicsRow::Cheats) - gameplay.begin());
-    } else if (pressed & (previous_tab | next_tab)) {
-        const int tabs = graphics_tab_count(menu);
-        menu.cheats = false;
-        menu.tab = (menu.tab + tabs + ((pressed & next_tab) ? 1 : -1)) % tabs;
-        menu.row = 0;
-    } else if (repeating & (up | down)) {
-        menu.row = (menu.row + count + ((repeating & up) ? -1 : 1)) % count;
-    } else if ((repeating & (left | right)) && !opens) {
-        int step = (repeating & right) ? 1 : -1;
-        auto& draft = menu.draft;
-        switch (row) {
-        case GraphicsRow::Resolution:
-            draft.height = cycle(draft.height, std::array{0, 480, 720, 1080, 1440, 2160}, step);
-            draft.supersampling = 0;
-            break;
-        case GraphicsRow::Msaa:
-            do { draft.samples = cycle(draft.samples, msaa_levels, step); }
-            while (!(status.sample_mask & (1u << draft.samples)));
-            break;
-        case GraphicsRow::Rate: draft.rate = cycle(draft.rate, std::array{0, 60, 120, 144, -1, -2}, step); break;
-        case GraphicsRow::Aspect: {
-            // 4:3, 16:9, then Ultrawide: the window's own shape, up to 32:9
-            const int shape = cycle(!draft.widescreen ? 0 : draft.ultrawide ? 2 : 1, std::array{0, 1, 2}, step);
-            draft.widescreen = shape > 0;
-            draft.ultrawide = shape == 2;
-            break;
-        }
-        case GraphicsRow::VSync: draft.vsync = !draft.vsync; break;
-        case GraphicsRow::ShowFps: draft.show_fps = !draft.show_fps; break;
-        case GraphicsRow::Anisotropy:
-            do { draft.anisotropy = cycle(draft.anisotropy, anisotropy_levels, step); }
-            while (draft.anisotropy > status.max_anisotropy);
-            break;
-        case GraphicsRow::Scale: draft.supersampling = cycle(draft.supersampling, render_percentages, step); break;
-        case GraphicsRow::Filter: draft.linear_downsample = !draft.linear_downsample; break;
-        case GraphicsRow::FrameTimes: draft.show_frame_times = !draft.show_frame_times; break;
-        case GraphicsRow::Hdr: draft.hdr = !draft.hdr; break;
-        case GraphicsRow::PaperWhite: draft.paper_white = cycle(draft.paper_white, paper_white_levels, step); break;
-        case GraphicsRow::Peak: draft.peak_nits = cycle(draft.peak_nits, peak_levels, step); break;
-        case GraphicsRow::Difficulty: draft.difficulty = cycle(draft.difficulty, std::array{0, 1, 2}, step); break;
-        case GraphicsRow::CameraSpeed: draft.camera_speed = cycle(draft.camera_speed, camera_speeds, step); break;
-        case GraphicsRow::Prompts:      // Auto, Original, PlayStation, Xbox, Switch, Keyboard
-            menu.keys.style = cycle(menu.keys.style, std::array{0, 4, 2, 3, 5, 1}, step);
-            break;
-        case GraphicsRow::DeadZone: menu.keys.dead_zone = cycle(menu.keys.dead_zone, dead_zone_levels, step); break;
-        case GraphicsRow::InvertCamera: menu.keys.invert = !menu.keys.invert; break;
-        case GraphicsRow::WindowMode: draft.fullscreen = !draft.fullscreen; break;
-        case GraphicsRow::Language: draft.language = cycle(draft.language, std::array{0, 1, 2}, step); break;
-        case GraphicsRow::Controls: case GraphicsRow::Cheats: break;
-        case GraphicsRow::ExpRate: draft.exp_rate = cycle(draft.exp_rate, reward_rates, step); break;
-        case GraphicsRow::ZennyRate: draft.zenny_rate = cycle(draft.zenny_rate, reward_rates, step); break;
-        case GraphicsRow::FmeRate: draft.fme_rate = cycle(draft.fme_rate, reward_rates, step); break;
-        case GraphicsRow::DropRate: draft.drop_rate = cycle(draft.drop_rate, reward_rates, step); break;
-        }
-        applied = false;
-        menu.result = GraphicsResult::Ready;
-    } else if ((pressed & accept) && row == GraphicsRow::Controls) {
-        video_edit_controls();
-        menu.keys = video_key_preferences();    // the editor sets the same three
-    } else if ((pressed & accept) && row == GraphicsRow::Cheats) {
-        menu.cheats = true;
-        menu.row = 0;
-    } else if ((pressed & accept) && status.result != GraphicsResult::Applying) {
-        video_apply_graphics(menu.draft);
-        if (menu.host && menu.draft.difficulty != campaign_difficulty()) choose_campaign_difficulty(menu.draft.difficulty);
-        if (menu.host) video_set_key_preferences(menu.keys);
-        applied = true;
-        menu.result = GraphicsResult::Applying;
+// The quick menu over the paused game (recomp-launcher's docs/IN_GAME_MENU.md). A change takes effect at once and is
+// saved where the launchers read it.
+using enum GraphicsRow;
+bool first_open = true;
+float pointer_x = -1, pointer_y = -1;   // where the pointer last moved to, on the page
+
+void apply_changes(GraphicsMenu& m, const GraphicsMenu& before) {
+    if (!(m.draft == before.draft)) {
+        video_apply_graphics(m.draft);
+        if (m.draft.difficulty != campaign_difficulty()) choose_campaign_difficulty(m.draft.difficulty);
+        if (m.draft.language != before.draft.language) video_show_message({MessageKind::Language, m.draft.language});
     }
-    return true;
+    if (!(m.keys == before.keys)) video_set_key_preferences(m.keys);
+}
+void refresh_bindings(GraphicsMenu& m) {
+    const bool controller = m.sub == MenuPage::Controller;
+    m.bindings = video_bindings(controller);
+    for (int i = 0; i < controls::Count; ++i) m.defaults[i] = video_default_bindings(controller, i);
+}
+// The selected row stays on screen.
+void keep_visible(GraphicsMenu& m) {
+    const int count = graphics_page_rows(m);
+    m.row = std::clamp(m.row, 0, std::max(0, count - 1));
+    if (m.row < m.scroll) m.scroll = m.row;
+    if (m.row >= m.scroll + menu_visible_rows) m.scroll = m.row - menu_visible_rows + 1;
+    m.scroll = std::clamp(m.scroll, 0, std::max(0, count - menu_visible_rows));
+}
+void open_page(GraphicsMenu& m, MenuPage page) {
+    m.sub = page;
+    m.row = m.scroll = 0;
+    m.command = -1;
+    if (page == MenuPage::Keyboard || page == MenuPage::Controller) refresh_bindings(m);
+}
+// Back from a page, to its row on the tab
+void leave_page(GraphicsMenu& m) {
+    const GraphicsRow from = m.sub == MenuPage::Cheats ? Cheats : m.sub == MenuPage::Keyboard ? KeyboardKeys : ControllerButtons;
+    m.sub = MenuPage::Tabs;
+    m.listening = false;
+    const auto rows = graphics_tab_rows(m);
+    m.row = static_cast<int>(std::find(rows.begin(), rows.end(), from) - rows.begin());
+    m.scroll = 0;
+    keep_visible(m);
+}
+void change_tab(GraphicsMenu& m, int tab) {
+    const int count = graphics_tab_count(m);
+    m.sub = MenuPage::Tabs;
+    m.listening = false;
+    m.tab = (tab % count + count) % count;
+    m.row = m.scroll = 0;
+    m.command = -1;
+    m.asked = -1;
+}
+// A value row one choice on: Left and Right stop at the first and last choice, OK goes round to the first.
+void step(GraphicsMenu& m, GraphicsRow r, int direction, bool round) {
+    const auto choices = graphics_row_choices(r, video_graphics_status());
+    if (choices.empty()) return;
+    const int count = static_cast<int>(choices.size());
+    const auto at = std::find(choices.begin(), choices.end(), graphics_row_value(m, r));
+    int index = at == choices.end() ? 0 : static_cast<int>(at - choices.begin()) + direction;
+    index = round ? (index + count) % count : std::clamp(index, 0, count - 1);
+    graphics_set_row_value(m, r, choices[index]);
+}
+// Every option to its default, the cheats off too. The 50 Hz fallback is for developers and tests, not an option.
+void reset_all(GraphicsMenu& m) {
+    GraphicsSettings fresh;
+    fresh.sixty_hz = m.draft.sixty_hz;
+    m.draft = fresh;
+    m.keys = KeyPreferences{};
+}
+// The keys the program keeps, which a keys page does not bind: -1 free, 0 the quick menu, 1 fullscreen, 2 the program's own
+// (F2 to F12, kept for the standard's keys).
+int kept_by(const std::string& name, bool controller) {
+    if (controller) return name == "Guide" ? 0 : -1;
+    if (name == "Escape" || name == "F1") return 0;
+    if (name == "F11") return 1;
+    if (name.size() >= 2 && name.size() <= 3 && name[0] == 'F' &&
+        std::all_of(name.begin() + 1, name.end(), [](char c) { return c >= '0' && c <= '9'; })) {
+        const int n = std::atoi(name.c_str() + 1);
+        if (n >= 2 && n <= 12) return 2;
+    }
+    return -1;
 }
 
 void trace_page(const char* name, const GraphicsMenu& menu) {
     if (std::getenv("WIIKIT_GRAPHICS_TRACE"))
-        rt_log("%s: page=%d language=%d row=%d height=%d samples=%d rate=%d result=%d wide=%d vsync=%d fps=%d tab=%d cheats=%d "
-               "difficulty=%d prompts=%d dead_zone=%d invert=%d fullscreen=%d console_language=%d",
+        rt_log("%s: page=%d language=%d row=%d height=%d samples=%d rate=%d result=%d wide=%d vsync=%d fps=%d tab=%d sub=%d "
+               "command=%d asked=%d listening=%d scroll=%d difficulty=%d prompts=%d dead_zone=%d invert=%d fullscreen=%d "
+               "console_language=%d exp=%d",
                name, int(menu.page), menu.language, menu.row, menu.draft.height, menu.draft.samples, menu.draft.rate, int(menu.result),
-               menu.draft.widescreen, menu.draft.vsync, menu.draft.show_fps, menu.tab, menu.cheats, menu.draft.difficulty,
-               menu.keys.style, menu.keys.dead_zone, menu.keys.invert, menu.draft.fullscreen, menu.draft.language);
+               menu.draft.widescreen, menu.draft.vsync, menu.draft.show_fps, menu.tab, int(menu.sub), menu.command, menu.asked,
+               menu.listening, menu.scroll, menu.draft.difficulty, menu.keys.style, menu.keys.dead_zone, menu.keys.invert,
+               menu.draft.fullscreen, menu.draft.language, menu.draft.exp_rate);
+}
+
+// False when the menu closes.
+bool quick_menu_input(GraphicsMenu& m, const SettingsInput& in) {
+    const auto close = [](const char* why) {
+        if (std::getenv("WIIKIT_GRAPHICS_TRACE")) rt_log("settings-page: closed by %s", why);
+        return false;
+    };
+    const auto status = video_graphics_status();
+    if (status.result != m.result) {           // what a change came to
+        if (status.result == GraphicsResult::LowerSamples) m.draft.samples = status.active.samples;
+        m.result = status.result;
+    }
+    m.draft.fullscreen = status.active.fullscreen;   // F11 and Alt+Enter switch it too
+    const auto before = m;
+    const bool keys_page = m.sub == MenuPage::Keyboard || m.sub == MenuPage::Controller;
+    const bool controller = m.sub == MenuPage::Controller;
+    if (m.listening) {
+        // The next key or button is bound; Esc cancels. A key the program keeps is refused with a message.
+        const std::string& name = controller ? in.pad : in.key;
+        if (in.key == "Escape") {
+            m.listening = false;
+        } else if (!name.empty()) {
+            if (const int kept = kept_by(name, controller); kept >= 0) {
+                video_show_message({MessageKind::KeyKept, kept, name, true});
+                if (controller) m.listening = false;      // Guide, the controller's own way out
+            } else {
+                const bool saved = video_bind(controller, m.row, name);
+                refresh_bindings(m);
+                m.listening = false;
+                if (saved) video_show_message({MessageKind::Bound, (controller ? 100 : 0) + m.row, m.bindings[m.row]});
+                else video_show_message({MessageKind::KeysFailed, 0, {}, true});
+            }
+        }
+        if (!(m == before)) trace_page("settings-page", m);
+        return true;
+    }
+    if (in.pressed & SETTINGS_CLOSE) return close("Esc, F1 or the controller");
+    uint16_t pressed = in.pressed, repeating = in.repeating;
+    const auto rows = graphics_tab_rows(m);
+    const int count = graphics_page_rows(m);
+    // The pointer: hovering selects, a click is OK, a right-click is Back, the wheel moves through the rows or the tabs.
+    if (in.x >= 0) { pointer_x = in.x; pointer_y = in.y; }
+    const auto hit = graphics_menu_hit(m, pointer_x, pointer_y);
+    if (in.x >= 0 || in.click) {
+        if (hit.kind == MenuHit::Command && m.command != hit.index) {
+            m.command = hit.index;
+            m.asked = -1;
+        } else if (hit.kind == MenuHit::Row && (m.command >= 0 || m.row != hit.index)) {
+            m.command = -1;
+            m.row = hit.index;
+            m.asked = -1;
+        }
+        if (in.click && hit.kind == MenuHit::Tab) change_tab(m, hit.index);
+        else if (in.click && hit.kind != MenuHit::None) pressed |= SETTINGS_ACCEPT;
+    }
+    if (in.wheel && hit.kind == MenuHit::Tab) change_tab(m, m.tab + (in.wheel > 0 ? 1 : -1));
+    else if (in.wheel) repeating |= in.wheel > 0 ? SETTINGS_DOWN : SETTINGS_UP;
+    if (in.right_click) pressed |= SETTINGS_BACK;
+    if (pressed & SETTINGS_BACK) {
+        if (m.asked >= 0) m.asked = -1;
+        else if (m.sub != MenuPage::Tabs) leave_page(m);
+        else return close(in.right_click ? "right-click" : "Back");
+    } else if (pressed & (SETTINGS_PREVIOUS | SETTINGS_NEXT)) {
+        change_tab(m, m.tab + ((pressed & SETTINGS_NEXT) ? 1 : -1));
+    } else if (repeating & (SETTINGS_UP | SETTINGS_DOWN)) {
+        m.asked = -1;
+        const bool up = repeating & SETTINGS_UP;
+        if (m.command >= 0) {
+            if (!up && count > 0) m.command = -1;
+        } else if (up) {
+            if (m.row == 0) m.command = Resume;
+            else --m.row;
+        } else if (m.row + 1 < count) {
+            ++m.row;
+        }
+        keep_visible(m);
+    } else if (repeating & (SETTINGS_LEFT | SETTINGS_RIGHT)) {
+        const int direction = (repeating & SETTINGS_RIGHT) ? 1 : -1;
+        if (m.command >= 0) {
+            m.asked = -1;
+            m.command = std::clamp(m.command + direction, 0, CommandCount - 1);
+        } else if (!keys_page && m.row < static_cast<int>(rows.size())) {
+            m.asked = -1;
+            step(m, rows[m.row], direction, false);
+        }
+    } else if (pressed & SETTINGS_ACCEPT) {
+        if (m.command == Resume) return close(in.click ? "a click on Resume" : "Resume");
+        if (m.command == QuitGame) {
+            if (m.asked == QuitGame) video_quit();
+            else m.asked = QuitGame;
+        } else if (keys_page) {
+            m.listening = true;
+        } else if (m.row < static_cast<int>(rows.size())) {
+            const GraphicsRow r = rows[m.row];
+            if (r == Cheats) open_page(m, MenuPage::Cheats);
+            else if (r == KeyboardKeys) open_page(m, MenuPage::Keyboard);
+            else if (r == ControllerButtons) open_page(m, MenuPage::Controller);
+            else if (r == ResetAll) {
+                if (m.asked == 100 + m.row) { reset_all(m); m.asked = -1; }
+                else m.asked = 100 + m.row;
+            } else step(m, r, 1, true);
+        }
+    } else if (pressed & SETTINGS_DEFAULT) {
+        if (keys_page && m.command < 0) {
+            if (!video_default_binding(controller, m.row)) video_show_message({MessageKind::KeysFailed, 0, {}, true});
+            refresh_bindings(m);
+        } else if (m.command < 0 && m.row < static_cast<int>(rows.size()) && !graphics_row_opens(rows[m.row]) && rows[m.row] != ResetAll) {
+            graphics_set_row_value(m, rows[m.row], graphics_row_default(rows[m.row]));
+        }
+    }
+    apply_changes(m, before);
+    if (!(m == before)) trace_page("settings-page", m);
+    return true;
 }
 
 bool open_host_page() {
     const auto status = video_graphics_status();
-    {
-        std::lock_guard lock(publish_mutex);
-        if (published.page == GraphicsPage::Graphics) return false;      // on screen already, from the game's Options
-    }
-    host_menu = {};
+    if (first_open) { host_menu = {}; host_menu.command = Resume; first_open = false; }
     host_menu.page = GraphicsPage::Graphics;
     host_menu.language = std::min(ld32(menu_language), 2u);
     host_menu.draft = status.active;
-    host_menu.host = true;
     host_menu.draft.difficulty = campaign_difficulty();
     host_menu.keys = video_key_preferences();
-    host_applied = false;
+    host_menu.result = status.result;
+    host_menu.listening = false;
+    host_menu.asked = -1;
+    if (host_menu.sub == MenuPage::Keyboard || host_menu.sub == MenuPage::Controller) refresh_bindings(host_menu);
+    keep_visible(host_menu);
     host_shown = true;
     trace_page("settings-page", host_menu);
     return true;
 }
 
-bool host_page_input(uint16_t pressed, uint16_t repeating) {
-    static constexpr uint16_t map[][2] = {{SETTINGS_UP, up}, {SETTINGS_DOWN, down}, {SETTINGS_LEFT, left},
-                                          {SETTINGS_RIGHT, right}, {SETTINGS_ACCEPT, accept}, {SETTINGS_BACK, back},
-                                          {SETTINGS_PREVIOUS, previous_tab}, {SETTINGS_NEXT, next_tab}};
-    uint16_t new_presses = 0, repeats = 0;
-    for (const auto& m : map) {
-        if (pressed & m[0]) new_presses |= m[1];
-        if (repeating & m[0]) repeats |= m[1];
-    }
-    const auto before = host_menu;
-    if (host_shown && !edit_page(host_menu, host_applied, new_presses, repeats)) {
+bool host_page_input(const SettingsInput& input) {
+    if (!host_shown) return false;
+    if (!quick_menu_input(host_menu, input)) {
         host_shown = false;
         host_menu.page = GraphicsPage::Hidden;
+        trace_page("settings-page", host_menu);
     }
-    if (!(host_menu == before)) trace_page("settings-page", host_menu);
     return host_shown;
 }
 
@@ -214,19 +315,12 @@ void options(PPCContext& c) {
     bool intercept = false;
     if (interactive()) {
         uint8_t stock_row = ld8(work + 0x17b); // volume has two selectable rows, last stock index is 6
-        if (menu.page == GraphicsPage::Graphics) {
-            if (!edit_page(menu, applied, pressed, repeating)) menu.page = GraphicsPage::Selected;
-        } else if (menu.page == GraphicsPage::Selected) {
+        if (menu.page == GraphicsPage::Selected) {
             if (repeating & (up | down)) {
                 st8(work + 0x17b, (repeating & up) ? 6 : 0);
                 menu.page = GraphicsPage::Options;
             } else if (pressed & accept) {
-                menu.page = GraphicsPage::Graphics;
-                menu.row = menu.tab = 0;
-                menu.cheats = false;
-                menu.draft = video_graphics_status().active;
-                menu.result = GraphicsResult::Ready;
-                applied = false;
+                video_open_quick_menu();      // the row opens the quick menu, as F1 does
             }
         } else if ((stock_row == 6 && (repeating & down)) || (stock_row == 0 && (repeating & up))) {
             menu.page = GraphicsPage::Selected;
@@ -304,8 +398,7 @@ void parent(PPCContext& c, PPCFunc original) {
     const uint32_t task = c.r[3];
     pressed = ld16(menu_pad + 2); repeating = ld16(menu_pad + 4);
     visited = false;
-    bool capture = owner == task && (menu.page == GraphicsPage::Graphics ||
-                                     (menu.page == GraphicsPage::Selected && !(pressed & back)));
+    bool capture = owner == task && menu.page == GraphicsPage::Selected && !(pressed & back);
     MuteMenuInput mute(capture);
     original(c);
     if (owner != task) return;
@@ -317,7 +410,9 @@ void parent(PPCContext& c, PPCFunc original) {
 GraphicsMenu graphics_menu_snapshot() {
     if (host_shown) return host_menu;        // the window's thread asks, and owns both
     std::lock_guard lock(publish_mutex);
-    return published;
+    auto menu = published;
+    if (menu.page == GraphicsPage::Hidden) menu.language = std::min(ld32(menu_language), 2u);   // for a message over the game
+    return menu;
 }
 
 void install_graphics_menu() {

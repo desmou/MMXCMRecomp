@@ -402,7 +402,7 @@ int managed_play(const std::vector<std::wstring>& args) {
             settings.ultrawide = arg == L"--aspect=ultrawide";
         }
         else if (arg == L"--vsync=on" || arg == L"--vsync=off") settings.vsync = arg == L"--vsync=on";
-        // The 50 Hz fallback is for developers and tests, not a setting: no settings page offers it.
+        // The 50 Hz fallback is for developers and tests, not a setting: no menu offers it.
         else if (arg == L"--video-mode=50" || arg == L"--video-mode=60") settings.sixty_hz = arg == L"--video-mode=60";
         else if (arg == L"--msaa=0" || arg == L"--msaa=2" || arg == L"--msaa=4" || arg == L"--msaa=8")
             settings.samples = arg.back() - L'0';
@@ -430,7 +430,7 @@ int managed_play(const std::vector<std::wstring>& args) {
             game_options.insert(game_options.end(), {L"--stick-dead-zone", std::to_wstring(*v)});
         else throw std::runtime_error("Unsupported Play option. Review your RecompLauncher launch options.");
     }
-    // An internal resolution turns Render scale off, as on the settings pages.
+    // An internal resolution turns Render scale off, as in the quick menu.
     if (resolution && !scale) settings.supersampling = 0;
     if (window_choice) settings.fullscreen = *window_choice;
     if (settings != original) write_setting(prefs, graphics_settings_text(settings));
@@ -582,7 +582,7 @@ void read_graphics() {
     auto s = read_graphics_settings(file);
     file.close();
     // Earlier launchers kept Language in language.txt beside the installations. It moves into graphics.cfg, where the
-    // game's settings page keeps it too, and the old file goes.
+    // game's quick menu keeps it too, and the old file goes.
     if (!standalone && !root.empty())
         for (const auto& old : {root.parent_path() / L"language.txt",
                                 (previous.empty() ? root : previous.parent_path()) / L"language.txt"}) {
@@ -677,7 +677,7 @@ void refresh(const wchar_t* message = nullptr) {
     SetWindowTextW(display_hint, standalone ? L"Display settings unlock after disc setup." : L"");
     SetWindowTextW(graphics_hint, standalone ? L"Graphics settings unlock after disc setup." : L"");
     SetWindowTextW(interface_hint, standalone ? L"Interface settings unlock after disc setup." : L"");
-    SetWindowTextW(controls_hint, current ? L"During play, Esc and Controls opens the same editor."
+    SetWindowTextW(controls_hint, current ? L"During play, the quick menu's Controls tab changes keys and buttons too."
                                           : L"Complete disc setup to edit your keys.");
     view::set_install_state(installed, current, standalone, portable);
 }
@@ -686,7 +686,7 @@ void click(bool disc = false, bool reuse = false, fs::path input = {}) {
     if (child || reserved) return;
     if (!disc && !reuse) {
         if (playable().empty()) return;
-        std::ifstream file(graphics_file());   // Language, as the game's settings page may have changed it
+        std::ifstream file(graphics_file());   // Language, as the game's quick menu may have changed it
         const int lang = read_graphics_settings(file).language;
         file.close();
         start(game(language_codes[lang], false), false);
@@ -752,12 +752,12 @@ LRESULT CALLBACK window_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             status = view::label(Page::All, L"", 48, 522, 922, 43);
             SetWindowLongPtrW(status, GWLP_ID, 150);
 
-            // Each tab's settings in the order of the in-game page's tab of the same name, one row every 42.
+            // Each tab's settings in the order of the quick menu's tab of the same name, one row every 42.
             auto off_on = [](HWND box) { item(box, 0, L"Off"); item(box, 1, L"On"); };
             // Gameplay: the game's settings, then its saves and the keys that belong to the program
             difficulty = view::field(Page::Gameplay, L"Difficulty", 132, 135);
             item(difficulty, 0, L"Original"); item(difficulty, 1, L"Hard"); item(difficulty, 2, L"Nightmare");
-            view::label(Page::Gameplay, L"Every save plays at this difficulty. The game's settings page changes it too.",
+            view::label(Page::Gameplay, L"Every save plays at this difficulty. The game's quick menu changes it too.",
                         376, 177, 550, 24);
             cheats_button = view::button(Page::Gameplay, L"Cheats…", 135, 375, 213, 222, 38);
             view::label(Page::Gameplay, L"More EXP, Zenny, Force Metal Energy and enemy drops from each battle.", 615, 213,
@@ -765,7 +765,7 @@ LRESULT CALLBACK window_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             view::label(Page::Gameplay, L"Your saves are on the memory card in the saves folder. Close the game before "
                         L"you copy or replace it.", 376, 273, 550, 42);
             saves_button = view::button(Page::Gameplay, L"Open saves folder", 136, 375, 321, 222, 38);
-            view::label(Page::Gameplay, L"During play: F1 settings, Esc pause menu, F11 or Alt+Enter fullscreen.",
+            view::label(Page::Gameplay, L"During play: F1 or Esc quick menu, F11 or Alt+Enter fullscreen.",
                         376, 377, 562, 24);
             gameplay_hint = view::label(Page::Gameplay, L"", 376, 421, 548, 35);
 

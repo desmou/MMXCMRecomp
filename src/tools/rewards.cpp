@@ -1,4 +1,4 @@
-// Battle rewards: the cheats, on the page opened from Gameplay in the settings page, the launcher and
+// Battle rewards: the cheats, on the page opened from Gameplay in the quick menu, the launcher and
 // RecompLauncher's settings, chooses exp_rate, zenny_rate, fme_rate and
 // drop_rate in graphics.cfg, percentages that
 // multiply what each defeated enemy gives. They are read as each enemy is

@@ -19,18 +19,12 @@ void announce(const char* event, int mode) {
     active.store(mode,std::memory_order_relaxed);
     video_difficulty_notice(event,mode);
 }
-// The setting, saved in graphics.cfg, where the settings page and the launchers read it.
+// The setting, saved in graphics.cfg, where the quick menu and the launchers read it.
 void save(int mode) {
     auto settings=video_graphics_status().active;
     if (settings.difficulty==mode) return;
     settings.difficulty=mode;
     video_apply_graphics(settings);
-}
-// Esc → Difficulty
-void choose(int mode) {
-    if (mode < Original || mode > Nightmare) return;
-    save(mode);
-    announce("Difficulty",mode);
 }
 uint32_t fighters(const PPCContext& c) {
     const uint32_t base=ld32(c.r[13]-0x75c8);
@@ -78,7 +72,7 @@ void choose_campaign_difficulty(int mode) {
 }
 void install_difficulty() {
     if (std::memcmp(host(0x80000000),"GXRP08",6)) return;
-    const int pref=video_install_difficulty("Mega Man X Command Mission",[]{return active.load(std::memory_order_relaxed);},choose);
+    const int pref=video_install_difficulty("Mega Man X Command Mission");
     active=pref;
     start_game=ppc_hook("battle_status_init__Fv",[](PPCContext& c) {
         // This title call starts a new campaign. Battle Retry has its own path.

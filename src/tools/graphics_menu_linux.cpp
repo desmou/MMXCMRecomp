@@ -90,8 +90,9 @@ struct FreeTypeCanvas : GraphicsCanvas {
             if (!FT_Load_Char(f, next_code_point(text, i), FT_LOAD_DEFAULT)) advance += f->glyph->advance.x;
         return int((((advance + 63) >> 6) * 480 + width - 1) / width);
     }
-    // White text, one line, centred in a box 1.5 times the size high and clipped to it.
-    void label(const std::string& text, int x, int top, int w, int size, bool right) override {
+    // Text in the colour given, one line, centred in a box 1.5 times the size high and clipped to it.
+    void label(const std::string& text, int x, int top, int w, int size, bool right, uint32_t rgb) override {
+        const uint8_t colour[4] = {uint8_t(rgb >> 16), uint8_t(rgb >> 8), uint8_t(rgb), 255};
         FT_Face f = menu_face();
         const int pixel_size = int(int64_t(size) * height / 360);
         if (!f || pixel_size <= 0 || FT_Set_Pixel_Sizes(f, 0, pixel_size)) return;
@@ -118,7 +119,7 @@ struct FreeTypeCanvas : GraphicsCanvas {
                     const unsigned cover = bitmap.buffer[row * bitmap.pitch + col];
                     if (!cover) continue;
                     uint8_t* p = &pixels[(size_t(py) * width + px) * 4];
-                    for (int k = 0; k < 4; ++k) p[k] = uint8_t(cover + p[k] * (255 - cover) / 255);
+                    for (int k = 0; k < 4; ++k) p[k] = uint8_t(colour[k] * cover / 255 + p[k] * (255 - cover) / 255);
                 }
             }
             pen += g->advance.x;

@@ -53,7 +53,7 @@ Choose your language and press **Play**. The installed game can run offline. Sav
 - If the build stops, open **Build & updates → Open Log**. In an installed copy, **Update Game** retries the build. If first setup never finished, use **Choose RVZ…** and select the same folder.
 - If setup says a folder’s path is too long, or that it could not find part of a path, move the game folder nearer the drive root, such as `C:\Games`, and set it up again.
 - If a save is missing, check the installation mode and memory-card location below.
-- If 3D scenes run at about 30 frames per second, the graphics card is falling behind. Press **F1** and choose a lower **Internal resolution** or **Anti-aliasing** on the Graphics tab.
+- If 3D scenes run at about 30 frames per second, the graphics card is falling behind. Press **F1** for the quick menu and choose a lower **Internal resolution** or **Anti-aliasing** on the Graphics tab.
 - If a scene misbehaves, please report it with the scene and your settings.
 
 ### Linux
@@ -95,13 +95,21 @@ With the game and launcher closed, back up `Memory Cards\GXRP08.raw`, `keys.txt`
 
 ## Settings
 
-Press **F1** during play, or choose **Esc → Graphics**, to open the settings over the paused game. The page has the tabs **Gameplay**, **Controls**, **Display**, **Graphics** and **Interface**; your GameCube **L** and **R** bindings (the controller's shoulder buttons) move between them. Press your **A** binding to apply or to open a page, and **B** to go back. **Options → Graphics…** at the title screen and in Camp opens the Display, Graphics and Interface tabs, without Button prompts.
+Press **F1** or **Esc** during play to open the **quick menu** over the paused game. On a controller, press **Guide**, or **Back** and **Start** together. **Options → Quick menu…** at the title screen and in Camp opens it too.
+
+- **Resume** returns to the game. **Quit game** closes it: press it twice, since unsaved progress is lost.
+- The tabs **Gameplay**, **Controls**, **Display**, **Graphics** and **Interface** change with **Q** and **E** or the shoulder buttons.
+- The arrow keys, the D-pad or the left stick move. **Left** and **Right** change the selected setting; **Enter**, **Space** or the bottom face button steps it on.
+- **Delete** or the left face button puts a setting back to its default. A dot marks each setting that differs from its default.
+- **Backspace** or the right face button goes back. The mouse works too: point, click, right-click to go back, and scroll.
+
+A change takes effect at once and is saved.
 
 The launcher has the same tabs in its sidebar, with the same settings in the same order, and RecompLauncher's game settings group them the same way. There, **In-game setting** keeps your choice from the game. Every setting is in all three places, with the same name and choices.
 
 ### Gameplay
 
-**Difficulty** is one setting for every save: Original, Hard or Nightmare. Choose it on the **Gameplay** tab, during play or in the launcher, or after **New Game** (press **A** to start or **B** to return); **Esc → Difficulty** changes it too. Saves made with earlier versions, which kept their own difficulty, play at the one chosen here.
+**Difficulty** is one setting for every save: Original, Hard or Nightmare. Choose it on the quick menu's **Gameplay** tab or in the launcher, or after **New Game** (press **A** to start or **B** to return). Saves made with earlier versions, which kept their own difficulty, play at the one chosen here.
 
 | Mode | Enemy damage | Enemy speed | Weapon Energy gain |
 | --- | --- | --- | --- |
@@ -111,9 +119,11 @@ The launcher has the same tabs in its sidebar, with the same settings in the sam
 
 The original enemy speed cap and European Action Trigger input timing apply in every mode.
 
+**Reset all options**, the last row of the Gameplay tab, puts every option back to its default and turns the cheats off, after asking twice. Keys and buttons stay as they are.
+
 #### Battle rewards
 
-If you have played the game before and want less grinding, four cheats multiply what each defeated enemy gives: **EXP**, **Zenny**, **Force Metal Energy** (FME, which the Force Metal Generator spends to make new Force Metals) and **Enemy drops**, the chance of each enemy's item, weapon or Force Metal drop. Each offers Original, 2×, 3×, 5× and 10×, and each is Original by default. Choose **Cheats** on the **Gameplay** tab during play, or **Cheats…** on the launcher's Gameplay page; RecompLauncher lists them with its Gameplay settings. A change applies from the next defeated enemy.
+If you have played the game before and want less grinding, four cheats multiply what each defeated enemy gives: **EXP**, **Zenny**, **Force Metal Energy** (FME, which the Force Metal Generator spends to make new Force Metals) and **Enemy drops**, the chance of each enemy's item, weapon or Force Metal drop. Each offers Original, 2×, 3×, 5× and 10×, and each is Original by default. Choose **Cheats** on the quick menu's **Gameplay** tab, or **Cheats…** on the launcher's Gameplay page; RecompLauncher lists them with its Gameplay settings. A change applies from the next defeated enemy.
 
 The game's own limits still apply: 999,999 of each reward per battle, a drop chance of at most 100% and nine of each item. Treasure chests and shops are unchanged, and saves stay ordinary memory-card saves.
 
@@ -127,11 +137,13 @@ The game's own limits still apply: 999,999 of each reward per battle, a drop cha
 | GameCube B / back | Backspace | South face button by default |
 | Start | Tab | Start or Options |
 
-During play, **Esc** pauses the game and offers Resume, Quit, Controls, Graphics and Difficulty. **F1** opens the settings, and **F11** or **Alt+Enter** switches fullscreen.
+During play, **F1** or **Esc** opens the quick menu, and **F11** or **Alt+Enter** switches fullscreen. **Esc** and **F1** to **F12** are kept for the game's own use and cannot be bound.
 
 **Camera speed** sets how fast the camera stick turns the view while exploring: Original, 1.5× or 2×. **Stick dead zone** is how much of a stick's travel round its centre is ignored: **The game's own** adds none, and 5% to 30% (15% by default) suit worn sticks. **Invert horizontal camera** turns the camera the other way.
 
-**Edit keys…** is on the **Controls** tab in the launcher after setup and on the settings page during play, and **Esc → Controls** opens it too. Select **Keyboard and mouse** or **Controller**, choose a GameCube control, click **Bind** and press the input you want. For a stick direction, move the stick that way. **Add** keeps an alternate binding, **Clear** removes the row’s bindings, and **Save** applies your changes. The editor also has **Button prompts**, **Stick dead zone** and **Invert horizontal camera**, the same settings as the tabs.
+**Keyboard keys** and **Controller buttons** on the quick menu's **Controls** tab list each GameCube control with its inputs. Select one, press **Enter** and then the key, mouse button or controller button to use, which replaces the control's inputs; **Esc** cancels. **Delete** puts the default back. The controller's **Guide** button cannot be bound.
+
+**Edit keys…** on the launcher's **Controls** tab, after setup, opens the full editor. Select **Keyboard and mouse** or **Controller**, choose a GameCube control, click **Bind** and press the input you want. For a stick direction, move the stick that way. **Add** keeps an alternate binding, **Clear** removes the row’s bindings, and **Save** applies your changes. The editor also has **Button prompts**, **Stick dead zone** and **Invert horizontal camera**, the same settings as the tabs.
 
 ### Display
 
@@ -146,7 +158,7 @@ The game runs in the European disc’s own 60 Hz mode. It draws 60 frames per se
 ### Graphics
 
 - **Internal resolution** is the height the game is drawn at: **Match window**, **Original**, 720p, 1080p, 1440p or 2160p (4K).
-- **Render scale** draws the game at 100%, 150% or 200% of the window per dimension instead, and **Downsampling** brings that picture down by area averaging or bilinear filtering. The settings page shows the internal and output dimensions.
+- **Render scale** draws the game at 100%, 150% or 200% of the window per dimension instead, and **Downsampling** brings that picture down by area averaging or bilinear filtering. The quick menu shows the internal and output dimensions.
 - **Anti-aliasing** offers up to 8× MSAA at supported resolutions. If the GPU cannot allocate the selected targets, the game uses a lower sample count.
 - **Texture filtering** reaches 16× anisotropic on supported hardware.
 - **Texture packs…** in the launcher installs, enables and orders texture packs (see [Add texture packs](#2-add-texture-packs-optional)).
@@ -175,7 +187,7 @@ name=Example Icons
 
 Physical Windows testing covered setup, upgrades, the first battle and X’s Charge Shot. A complete Windows campaign playthrough, hands-on controller testing, moving between physical HDR and SDR monitors, and optional postgame completion remain open. The 60 Hz video mode has been checked from the title screen through the opening and the first battle; longer play in it remains open. Interpolated frames on 2D screens have been checked on the title screen, dialogue, the Camp menu, the map, the first battle and its results screen; other screens remain open. Interpolated 3D frames during camera moves have been checked in the opening cutscene and the first field; other areas remain open. Ultrawide has been checked at 21:9 and 32:9 from the opening through dialogue and the first battle; other scenes and physical ultrawide monitors remain open. If a scene misbehaves, the disc’s [original 50 Hz mode](#if-something-goes-wrong) remains available.
 
-The Linux version has been tested on Ubuntu 24.04 under WSL only: setup from an RVZ, the 15-second check, and the opening films and title screen in a window with Mesa’s software OpenGL. Physical Linux PCs, graphics cards and their drivers, other distributions, Wayland sessions, controllers, sound, playing past the opening, the Treasure Radar window and the settings page in the game remain open.
+The Linux version has been tested on Ubuntu 24.04 under WSL only: setup from an RVZ, the 15-second check, and the opening films and title screen in a window with Mesa’s software OpenGL. Physical Linux PCs, graphics cards and their drivers, other distributions, Wayland sessions, controllers, sound, playing past the opening, the Treasure Radar window and the quick menu in the game remain open.
 
 ## Building from source
 

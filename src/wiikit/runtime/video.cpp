@@ -117,9 +117,10 @@ size_t highlight_bytes = 0;
 bool needs_resolve = true, drawable_changed = false, redraw_window = true;
 std::atomic<bool> async_draw_done{false};
 GraphicsOverlay paint_overlay = nullptr;
-// The settings page over the paused game. Opening lasts until the renderer has finished the frame
+// The quick menu over the paused game. Opening lasts until the renderer has finished the frame
 // it is drawing; while the page is open no record is executed, and the game waits as its queue fills.
 SettingsPage settings_page;
+SettingsInput menu_events;       // the quick menu's input since it last took it
 enum class Settings { Closed, Opening, Open } settings_state = Settings::Closed;
 float settings_aspect = 4.f / 3; // the held picture keeps the shape it was drawn for
 bool frame_reached = false;      // exec stopped at the end of a frame
@@ -138,12 +139,12 @@ int max_samples = 0;
 unsigned device_sample_mask = 1;
 std::mutex graphics_mutex;
 std::optional<GraphicsSettings> requested_graphics;
-int (*current_difficulty)() = nullptr;
-void (*choose_difficulty)(int) = nullptr;
 constexpr const char* mode_names[]{"Original","Hard","Nightmare"};
-std::mutex notice_mutex;
-std::string difficulty_notice;
-uint64_t notice_until = 0;
+// The message over the game (IN_GAME_MENU.md): about 2 seconds, 5 when something failed.
+std::mutex message_mutex;
+VideoMessage current_message;
+uint64_t message_until = 0;
+std::atomic<bool> quit_requested{false}, quick_menu_requested{false};
 constexpr float original_aspect = 4.f / 3, wide_aspect = 16.f / 9, ultrawide_window = 64.f / 27, widest_aspect = 32.f / 9;
 // The picture's shape: 4:3, 16:9, or with Ultrawide the window's own between 16:9 and 32:9
 float screen_aspect(const GraphicsSettings& s, float w = 0, float h = 0) {
@@ -2007,6 +2008,7 @@ namespace {
 // 448 lines or more is a whole picture kept inside a TV's overscan: it fills
 // the screen, so a PAL game's 60 Hz mode is framed as its 50 Hz mode is.
 struct Rect { float x, y, w, h; };
+Rect last_menu_rect{};           // where the quick menu was last drawn, in pixels, for the pointer
 Rect picture_rect(float w, float h, float aspect) {
     float sw = w, sh = w / aspect;
     if (sh > h) { sh = h; sw = h * aspect; }
@@ -2103,6 +2105,7 @@ void update_graphics() {
         if (requested_graphics || requested_samples != wanted.samples) {
             redraw_window = true;
             const bool saved = save_graphics(graphics.active);
+            if (!saved && !opt.graphics_file.empty()) video_show_message({MessageKind::SaveFailed, 0, {}, true});
             graphics.result = !saved ? GraphicsResult::SaveFailed : requested_samples != wanted.samples ? GraphicsResult::LowerSamples :
                 graphics.active.vsync == wanted.vsync ? GraphicsResult::Applied : GraphicsResult::Unsupported;
             rt_log("video: applied graphics height=%d samples=%d rate=%d, preferences %s, widescreen=%d ultrawide=%d VSync=%d show FPS=%d",
@@ -2116,8 +2119,8 @@ void update_graphics() {
 // The Wii Remote on the mouse and the keyboard. The mouse over the picture
 // is the pointer; the buttons come from a key file (--keys, keys.txt next to
 // the extracted disc by default), written with the defaults when there is
-// none. Home has no key: Esc opens the port's own menu (video_run) instead
-// of the Wii's; F1 a port's settings page; F11 and Alt+Enter switch fullscreen. The file's
+// none. Home has no key: Esc and F1 open the port's quick menu (video_run) instead
+// of the Wii's; F11 and Alt+Enter switch fullscreen. The file's
 // [Classic Controller] section does the same for the Classic Controller
 // (video_classic); a file without one takes the defaults' for it.
 // a key or a mouse button (mask); drag: only while the mouse moves fast with the button held;
@@ -2355,9 +2358,11 @@ ClassicState classic_from_pad(SDL_Gamepad* g) {
         {SDL_GAMEPAD_BUTTON_DPAD_UP, CL_UP}, {SDL_GAMEPAD_BUTTON_DPAD_DOWN, CL_DOWN},
         {SDL_GAMEPAD_BUTTON_DPAD_LEFT, CL_LEFT}, {SDL_GAMEPAD_BUTTON_DPAD_RIGHT, CL_RIGHT},
         {SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, CL_L}, {SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, CL_R},
-        {SDL_GAMEPAD_BUTTON_START, CL_PLUS}, {SDL_GAMEPAD_BUTTON_BACK, CL_MINUS}, {SDL_GAMEPAD_BUTTON_GUIDE, CL_HOME}};
+        {SDL_GAMEPAD_BUTTON_START, CL_PLUS}, {SDL_GAMEPAD_BUTTON_BACK, CL_MINUS}};
     for (auto& f : fixed)
         if (SDL_GetGamepadButton(g, f.b)) s.buttons |= f.bit;
+    // Guide opens the quick menu, and so does Back + Start: Start held with Back is not the game's.
+    if (SDL_GetGamepadButton(g, SDL_GAMEPAD_BUTTON_BACK)) s.buttons &= ~CL_PLUS;
     // the face buttons: by position, the Classic's own layout (A right, B
     // bottom, X top, Y left), or by the pad's labels
     for (auto button : {SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_NORTH, SDL_GAMEPAD_BUTTON_WEST})
@@ -2489,8 +2494,8 @@ void update_pad() {
     }
     // over the picture the game draws its own cursor, as on the Wii
     static bool hidden = false;
-    if (p.pointer != hidden) {
-        hidden = p.pointer;
+    if ((p.pointer && settings_state == Settings::Closed) != hidden) {
+        hidden = p.pointer && settings_state == Settings::Closed;   // the quick menu shows the mouse pointer
         if (hidden) SDL_HideCursor(); else SDL_ShowCursor();
     }
     // WIIKIT_PAD="45:A 50.5:@0.2,-0.1 51:A": at each time (seconds from
@@ -2556,7 +2561,7 @@ void update_pad() {
 
 // The window system retains the last front buffer. Swapping it again for the
 // same XFB stalls the Mac GL driver while the game is preparing the next frame.
-Tex overlay_tex, fps_tex, frame_graph_tex, notice_tex;
+Tex overlay_tex, fps_tex, frame_graph_tex, dim_tex;
 std::vector<uint8_t> overlay_pixels;
 void draw_overlay(Rect r, GLuint texture) {
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
@@ -2568,31 +2573,6 @@ void draw_overlay(Rect r, GLuint texture) {
     glUseProgram(overlay_prog);
     bind_texture(0, texture); glBindSampler(0, 0);
     glBindVertexArray(empty_vao); glDrawArrays(GL_TRIANGLES, 0, 3); glBindVertexArray(vao);
-}
-
-bool update_difficulty_notice() {
-    static std::string previous;
-    std::string message;
-    {
-        std::lock_guard lock(notice_mutex);
-        if (SDL_GetTicks()<notice_until) message=difficulty_notice;
-    }
-    if (previous==message) return !message.empty();
-    previous=message;redraw_window=true;
-    if (message.empty()) return false;
-    const int width=int(message.size())*8+12;
-    SDL_Surface* label=SDL_CreateSurface(width,18,SDL_PIXELFORMAT_RGBA32);
-    SDL_Renderer* pen=label ? SDL_CreateSoftwareRenderer(label) : nullptr;
-    if (pen) {
-        SDL_SetRenderDrawColor(pen,15,26,36,245);SDL_RenderClear(pen);
-        SDL_SetRenderDrawColor(pen,240,250,247,255);SDL_RenderDebugText(pen,6,5,message.c_str());SDL_FlushRenderer(pen);
-        ensure_tex(notice_tex,width,18,1);bind_texture(8,notice_tex.name);
-        glPixelStorei(GL_UNPACK_ROW_LENGTH,label->pitch/4);
-        glTexSubImage2D(GL_TEXTURE_2D,0,0,0,width,18,GL_RGBA,GL_UNSIGNED_BYTE,label->pixels);
-        glPixelStorei(GL_UNPACK_ROW_LENGTH,0);SDL_DestroyRenderer(pen);
-    }
-    SDL_DestroySurface(label);
-    return notice_tex.name!=0;
 }
 
 int measured_fps = -1;
@@ -2716,7 +2696,7 @@ void present(bool native_tick, bool paced, bool repeat = false) {
         }
         redraw_window = true;
     }
-    // Behind the settings page the newest finished frame stays up, whatever the waiting game latches.
+    // Behind the quick menu the newest finished frame stays up, whatever the waiting game latches.
     const bool catching_up = native_only_frame || held || Clock::now() < catch_up_until;
     auto it = xfbs.find(catching_up ? last_xfb : xfb_addr.load());
     if (it == xfbs.end()) it = xfbs.find(last_xfb);
@@ -2735,7 +2715,6 @@ void present(bool native_tick, bool paced, bool repeat = false) {
     const Tex* image = it == xfbs.end() ? nullptr : &it->second;
     if (active_motion) image = between ? static_cast<const Tex*>(&intermediate) : &current_output;
     static bool previous_between = false;
-    const bool notice_visible=update_difficulty_notice();
     const bool counter_changed = graphics.active.show_fps && update_fps_text();
     if (!between && !previous_between && current == previous && !redraw_window && !dump && !repeat) {
         if (!counter_changed) return;
@@ -2779,6 +2758,18 @@ void present(bool native_tick, bool paced, bool repeat = false) {
     }
     if (between) { ++extra_presents; capture_interpolation(alpha); }
     std::array<Rect,4> overlays{};
+    if (held) {
+        // The game behind the quick menu, dimmed to about a third
+        if (!dim_tex.name) {
+            ensure_tex(dim_tex, 1, 1, 1);
+            bind_texture(8, dim_tex.name);
+            const uint8_t shade[4] = {0, 0, 0, 170};
+            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, shade);
+        }
+        overlays[3] = {0, 0, float(ww), float(wh)};
+        draw_overlay(overlays[3], dim_tex.name);
+    }
+    last_menu_rect = menu_rect;
     if (!overlay_pixels.empty()) { overlays[0]=menu_rect; draw_overlay(menu_rect, overlay_tex.name); }
     if (graphics.active.show_fps && fps_tex.name) {
         const float pixel = std::min({std::clamp(std::round(wh / 360.f), 1.f, 6.f),
@@ -2800,11 +2791,6 @@ void present(bool native_tick, bool paced, bool repeat = false) {
             overlays[2]={4*pixel,wh-(frame_graph_tex.h+4)*pixel,frame_graph_tex.w*pixel,frame_graph_tex.h*pixel};
             draw_overlay(overlays[2], frame_graph_tex.name);
         }
-    }
-    if (notice_visible && notice_tex.name) {
-        const float k=std::max(1.f,std::round(wh/540.f));
-        overlays[3]={(ww-notice_tex.w*k)*.5f,wh-(notice_tex.h+6)*k,notice_tex.w*k,notice_tex.h*k};
-        draw_overlay(overlays[3],notice_tex.name);
     }
     if (dump) {
         std::vector<uint8_t> px((size_t)ww * wh * 4), flip(px.size());   // the window, as shown
@@ -2944,8 +2930,7 @@ GraphicsStatus video_graphics_status() {
     return graphics;
 }
 bool video_hdr_active() { return want_highlights; }
-int video_install_difficulty(const char* app_name,int (*current)(),void (*choose)(int)) {
-    current_difficulty=current;choose_difficulty=choose;
+int video_install_difficulty(const char* app_name) {
     std::filesystem::path prefs(opt.graphics_file);
     if (prefs.empty()) {
         char* dir=SDL_GetPrefPath(nullptr,app_name);
@@ -2956,10 +2941,31 @@ int video_install_difficulty(const char* app_name,int (*current)(),void (*choose
 }
 void video_difficulty_notice(const char* event,int mode) {
     if (mode<0 || mode>2) return;
-    std::lock_guard lock(notice_mutex);
-    difficulty_notice=std::string(event)+" - "+mode_names[mode];
-    notice_until=SDL_GetTicks()+6000;
-    rt_log("difficulty: %s",difficulty_notice.c_str());
+    video_show_message({MessageKind::Difficulty, mode});
+    rt_log("difficulty: %s - %s",event,mode_names[mode]);
+}
+void video_show_message(const VideoMessage& message) {
+    std::lock_guard lock(message_mutex);
+    current_message = message;
+    message_until = SDL_GetTicks() + (message.failed ? 5000 : 2000);
+}
+VideoMessage video_message() {
+    std::lock_guard lock(message_mutex);
+    return SDL_GetTicks() < message_until ? current_message : VideoMessage{};
+}
+void video_open_quick_menu() { quick_menu_requested = true; }
+void video_quit() { quit_requested = true; }
+int video_controller_style() {
+    using controls::Style;
+    const auto chosen = prompt_profile.override_style;
+    if (chosen == Style::PlayStation || chosen == Style::Xbox || chosen == Style::Switch) return int(chosen);
+    for (SDL_Gamepad* g : chan_pad)
+        if (g) {
+            const auto style = controls::gamepad_style(g);
+            if (style == Style::PlayStation || style == Style::Switch) return int(style);
+            break;
+        }
+    return int(Style::Xbox);
 }
 void video_preview_samples(const GraphicsSettings& draft) {
     // Called by the graphics menu painter on the thread that owns the GL context.
@@ -3121,22 +3127,75 @@ void open_settings() {
     settings_state = Settings::Opening;
     settings_asked = Clock::now();
     settings_fresh = true;
+    menu_events = {};
     pad_withheld = true;
 }
-void video_edit_controls() {
-#ifdef _WIN32
-    if (settings_state != Settings::Open) return;
+// The key file, written through a temporary file and a rename, then read again.
+static bool write_keys(const controls::Document& document) {
     const std::string path = opt.keys.empty() ? "keys.txt" : opt.keys;
-    if (controls::edit(std::u8string(path.begin(), path.end()), win)) load_keys(path);
-    settings_fresh = true;       // the keys that closed the editor are not the page's
-    redraw_window = true;
-#endif
+    std::filesystem::path target(path), tmp(target);
+    tmp += ".tmp." + std::to_string(SDL_GetPerformanceCounter());
+    std::error_code error;
+    std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
+    out.write(document.text.data(), static_cast<std::streamsize>(document.text.size()));
+    out.close();
+    if (out) std::filesystem::rename(tmp, target, error);
+    if (!out || error) {
+        std::filesystem::remove(tmp, error);
+        rt_log("video: cannot save the keys to %s", path.c_str());
+        return false;
+    }
+    load_keys(path);
+    return true;
+}
+// A control's inputs as the keys file names them; a controller's default stands for its own inputs.
+static std::string inputs_of(const controls::Document& document, bool controller, int action) {
+    const auto device = controller ? controls::Device::Gamepad : controls::Device::Keyboard;
+    controls::Names names;
+    for (const auto& name : document.get(device, controls::Action(action))) {
+        if (controller && !SDL_strcasecmp(name.c_str(), "Default")) {
+            const std::string defaults = controls::actions[action].pad_default;
+            for (size_t at = 0; at < defaults.size();) {
+                const size_t comma = defaults.find(", ", at);
+                names.push_back(defaults.substr(at, comma == std::string::npos ? std::string::npos : comma - at));
+                at = comma == std::string::npos ? defaults.size() : comma + 2;
+            }
+        } else if (std::find(names.begin(), names.end(), name) == names.end()) {
+            names.push_back(name);
+        }
+    }
+    return controls::join(names);
+}
+std::array<std::string, controls::Count> video_bindings(bool controller) {
+    std::array<std::string, controls::Count> rows;
+    for (int i = 0; i < controls::Count; ++i) rows[i] = inputs_of(prompt_bindings, controller, i);
+    return rows;
+}
+std::string video_default_bindings(bool controller, int action) {
+    if (action < 0 || action >= controls::Count) return {};
+    controls::Document fresh{prompt_bindings.text};
+    fresh.defaults(controller ? controls::Device::Gamepad : controls::Device::Keyboard);
+    return inputs_of(fresh, controller, action);
+}
+bool video_bind(bool controller, int action, const std::string& input) {
+    if (action < 0 || action >= controls::Count || input.empty()) return false;
+    controls::Document document = prompt_bindings;
+    document.set(controller ? controls::Device::Gamepad : controls::Device::Keyboard, controls::Action(action), {input});
+    return write_keys(document);
+}
+bool video_default_binding(bool controller, int action) {
+    if (action < 0 || action >= controls::Count) return false;
+    controls::Document document = prompt_bindings;
+    controls::Document fresh{prompt_bindings.text};
+    fresh.defaults(controller ? controls::Device::Gamepad : controls::Device::Keyboard);
+    const auto device = controller ? controls::Device::Gamepad : controls::Device::Keyboard;
+    document.set(device, controls::Action(action), fresh.get(device, controls::Action(action)));
+    return write_keys(document);
 }
 KeyPreferences video_key_preferences() {
     return {static_cast<int>(prompt_bindings.prompt_style()), prompt_bindings.dead_zone_percent(), prompt_bindings.camera_inverted()};
 }
 // The key file's button prompts, inverted camera and stick dead zone, the others as they are; -1 keeps one.
-// The file is written through a temporary file and a rename.
 static void save_key_preferences(int style, int camera, int zone) {
     controls::Document document = prompt_bindings;
     const auto wanted_style = style >= 0 && style < static_cast<int>(std::size(controls::style_names)) ? controls::Style(style)
@@ -3145,23 +3204,8 @@ static void save_key_preferences(int style, int camera, int zone) {
     const int wanted_zone = zone >= 0 ? std::min(zone, 90) : document.dead_zone_percent();
     if (wanted_style == document.prompt_style() && wanted_camera == document.camera_inverted() &&
         wanted_zone == document.dead_zone_percent()) return;
-    const std::string path = opt.keys.empty() ? "keys.txt" : opt.keys;
     document.set_preferences(wanted_style, wanted_camera, wanted_zone);
-    std::filesystem::path target(path), tmp(target);
-    tmp += ".tmp." + std::to_string(SDL_GetPerformanceCounter());
-    std::error_code error;
-    {
-        std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
-        out.write(document.text.data(), static_cast<std::streamsize>(document.text.size()));
-        out.close();
-        if (out) std::filesystem::rename(tmp, target, error);
-        if (!out || error) {
-            std::filesystem::remove(tmp, error);
-            rt_log("video: cannot save the button prompts, camera and dead zone to %s", path.c_str());
-            return;
-        }
-    }
-    load_keys(path);
+    if (!write_keys(document)) video_show_message({MessageKind::KeysFailed, 0, {}, true});
 }
 void video_set_key_preferences(const KeyPreferences& p) { save_key_preferences(p.style, p.invert, p.dead_zone); }
 void close_settings() {
@@ -3301,57 +3345,87 @@ void video_run(const char* title) {
                 std::lock_guard lock(graphics_mutex);
                 if (graphics.active.fullscreen != full) {
                     graphics.active.fullscreen = full;
-                    save_graphics(graphics.active);
+                    if (!save_graphics(graphics.active) && !opt.graphics_file.empty())
+                        video_show_message({MessageKind::SaveFailed, 0, {}, true});
                 }
+                video_show_message({MessageKind::WindowMode, full});
             }
-            // F12: the next frame's GX commands to a file (debugging, as WIIKIT_GXTRACE)
-            if (e.type == SDL_EVENT_KEY_DOWN && e.key.scancode == SDL_SCANCODE_F12 && !e.key.repeat)
+            // Shift+F12, for developers with WIIKIT_GXTRACE_KEY set: the next frame's GX commands to a file. F12 itself is
+            // kept for a screenshot (IN_GAME_MENU.md).
+            static const bool trace_key = std::getenv("WIIKIT_GXTRACE_KEY") != nullptr;
+            if (trace_key && e.type == SDL_EVENT_KEY_DOWN && e.key.scancode == SDL_SCANCODE_F12 && !e.key.repeat &&
+                (e.key.mod & SDL_KMOD_SHIFT))
                 gx_trace_next_frame();
-            // F1: the settings page over the paused game, and away again. Esc closes it too.
-            if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat && settings_page.input &&
-                (e.key.scancode == SDL_SCANCODE_F1 ||
-                 (e.key.scancode == SDL_SCANCODE_ESCAPE && settings_state != Settings::Closed))) {
-                if (settings_state == Settings::Closed) open_settings();
-                else { settings_page.input(SETTINGS_BACK, 0); close_settings(); }
+            if (!settings_page.input) continue;
+            // The quick menu: F1 and Esc open and close it, and so do a controller's Guide and Back + Start.
+            bool toggle = e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat &&
+                          (e.key.scancode == SDL_SCANCODE_F1 || e.key.scancode == SDL_SCANCODE_ESCAPE);
+            if (e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
+                SDL_Gamepad* g = SDL_GetGamepadFromID(e.gbutton.which);
+                const auto button = SDL_GamepadButton(e.gbutton.button);
+                toggle |= button == SDL_GAMEPAD_BUTTON_GUIDE ||
+                          (g && ((button == SDL_GAMEPAD_BUTTON_START && SDL_GetGamepadButton(g, SDL_GAMEPAD_BUTTON_BACK)) ||
+                                 (button == SDL_GAMEPAD_BUTTON_BACK && SDL_GetGamepadButton(g, SDL_GAMEPAD_BUTTON_START))));
+            }
+            if (settings_state == Settings::Closed) {
+                if (toggle) open_settings();
                 continue;
             }
-            // Esc: the port's menu in place of the Wii's Home Button menu.
-            // While it is open the renderer stops, and the game with it as
-            // soon as its FIFO record queue is full.
-            if (e.type == SDL_EVENT_KEY_DOWN && e.key.scancode == SDL_SCANCODE_ESCAPE && !e.key.repeat) {
-                std::vector<SDL_MessageBoxButtonData> buttons = {
-                    {SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT | SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 0, "Resume"},
-                    {0, 1, "Quit"}};
-#ifdef _WIN32
-                if (paint_overlay || current_difficulty) buttons.push_back({0, 2, "Controls..."});
-#endif
-                if (settings_page.input) buttons.push_back({0, 4, "Graphics..."});
-                if (current_difficulty) buttons.push_back({0, 3, "Difficulty..."});
-                SDL_MessageBoxData box = {SDL_MESSAGEBOX_INFORMATION, win, base_title.c_str(), "Paused.",
-                                          static_cast<int>(buttons.size()), buttons.data(), nullptr};
-                int choice = 0;
-                SDL_SetWindowRelativeMouseMode(win, false);
-                if (SDL_ShowMessageBox(&box, &choice) && choice == 1) quit = true;
-                if (choice == 4) open_settings();
-                if (choice==3 && current_difficulty && choose_difficulty) {
-                    const SDL_MessageBoxButtonData modes[]={{SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT,-1,"Cancel"},
-                        {0,0,mode_names[0]},{0,1,mode_names[1]},{0,2,mode_names[2]}};
-                    const auto caption=std::string("Current difficulty: ")+mode_names[current_difficulty()]+
-                        ". Every save plays at the difficulty chosen here.";
-                    SDL_MessageBoxData select={SDL_MESSAGEBOX_INFORMATION,win,"Difficulty",caption.c_str(),4,modes,nullptr};
-                    int mode=-1;
-                    if (SDL_ShowMessageBox(&select,&mode) && mode>=0 && mode<=2) choose_difficulty(mode);
-                    redraw_window=true;
+            // While it is open: the keys that are not held, what a keys page may bind, and the pointer
+            if (toggle) menu_events.pressed |= SETTINGS_CLOSE;
+            if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) {
+                const bool alt_enter = (e.key.scancode == SDL_SCANCODE_RETURN || e.key.scancode == SDL_SCANCODE_KP_ENTER) &&
+                                       (e.key.mod & SDL_KMOD_ALT);
+                if (menu_events.key.empty() && !alt_enter) menu_events.key = controls::key_name(e.key.scancode);
+                switch (e.key.key) {      // by the key's label, so Q and E are where the keyboard shows them
+                case SDLK_RETURN: case SDLK_KP_ENTER:
+                    if (!(e.key.mod & SDL_KMOD_ALT)) menu_events.pressed |= SETTINGS_ACCEPT;    // Alt+Enter is fullscreen
+                    break;
+                case SDLK_SPACE: menu_events.pressed |= SETTINGS_ACCEPT; break;
+                case SDLK_BACKSPACE: menu_events.pressed |= SETTINGS_BACK; break;
+                case SDLK_Q: menu_events.pressed |= SETTINGS_PREVIOUS; break;
+                case SDLK_E: menu_events.pressed |= SETTINGS_NEXT; break;
+                case SDLK_DELETE: menu_events.pressed |= SETTINGS_DEFAULT; break;
+                default: break;
                 }
-#ifdef _WIN32
-                if (choice == 2) {
-                    const std::string path = opt.keys.empty() ? "keys.txt" : opt.keys;
-                    if (controls::edit(std::u8string(path.begin(), path.end()), win)) load_keys(path);
-                    redraw_window = true;
-                }
-#endif
+            }
+            const auto page_point = [&](float wx, float wy) {
+                int w = 0, h = 0, pw = 0, ph = 0;
+                SDL_GetWindowSize(win, &w, &h);
+                SDL_GetWindowSizeInPixels(win, &pw, &ph);
+                if (w <= 0 || h <= 0 || last_menu_rect.w <= 0 || last_menu_rect.h <= 0) return;
+                menu_events.x = std::max(0.f, (wx * pw / w - last_menu_rect.x) / last_menu_rect.w * 480);
+                menu_events.y = std::max(0.f, (wy * ph / h - last_menu_rect.y) / last_menu_rect.h * 360);
+            };
+            // The pointer moving selects; not the move that ending relative mouse mode makes as the menu opens
+            if (e.type == SDL_EVENT_MOUSE_MOTION && SDL_GetWindowFromID(e.motion.windowID) == win &&
+                Clock::now() - settings_asked > std::chrono::milliseconds(300))
+                page_point(e.motion.x, e.motion.y);
+            if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN && SDL_GetWindowFromID(e.button.windowID) == win) {
+                static constexpr const char* mouse[] = {"", "Mouse Left", "Mouse Middle", "Mouse Right", "Mouse X1", "Mouse X2"};
+                if (menu_events.key.empty() && e.button.button < std::size(mouse)) menu_events.key = mouse[e.button.button];
+                page_point(e.button.x, e.button.y);
+                if (e.button.button == SDL_BUTTON_LEFT) menu_events.click = true;
+                if (e.button.button == SDL_BUTTON_RIGHT) menu_events.right_click = true;
+            }
+            if (e.type == SDL_EVENT_MOUSE_WHEEL && e.wheel.y) menu_events.wheel += e.wheel.y > 0 ? -1 : 1;
+            if (e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && menu_events.pad.empty())
+                for (const auto& input : controls::pad_inputs)
+                    if (input.button == e.gbutton.button) { menu_events.pad = input.name; break; }
+            if (e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION && e.gaxis.axis < SDL_GAMEPAD_AXIS_COUNT) {
+                // A stick pushed or a trigger pulled past halfway counts once, until it comes back.
+                static int8_t pushed[SDL_GAMEPAD_AXIS_COUNT] = {};
+                const int way = e.gaxis.value > 16000 ? 1 : e.gaxis.value < -16000 ? -1 : 0;
+                int8_t& was = pushed[e.gaxis.axis];
+                if (way && way != was && menu_events.pad.empty())
+                    for (const auto& input : controls::pad_inputs)
+                        if (input.axis == e.gaxis.axis && input.sign == way) { menu_events.pad = input.name; break; }
+                if (std::abs(int(e.gaxis.value)) < 8000) was = 0;
+                else if (way) was = int8_t(way);
             }
         }
+        if (quit_requested) quit = true;
+        if (quick_menu_requested.exchange(false) && settings_page.input) open_settings();
         auto now = Clock::now();
         if (opt.quit_after > 0 && std::chrono::duration<double>(now - t0).count() > opt.quit_after) quit = true;
         if (quit) {
@@ -3381,7 +3455,7 @@ void video_run(const char* title) {
             }
         }
         if (settings_state != Settings::Closed) {
-            // Behind the settings page the counters keep their last reading, and start afresh after it.
+            // Behind the quick menu the counters keep their last reading, and start afresh after it.
             t_title = now;
             frames_then = cnt.frames;
             presents_then = cnt.presents; extras_then = extra_presents; counter_swaps_then = counter_only_swaps;
@@ -3459,30 +3533,46 @@ void video_run(const char* title) {
         frame_reached = false;
         if (settings_state == Settings::Open) {
             update_graphics();                       // what the page applies, and a resized window
-            // The page's own pad: a press counts once it follows a release, and a held direction repeats.
+            // The menu's held keys and buttons: a press counts once it follows a release, and a held direction repeats
+            // after 0.3 s, then about 12 times a second.
             static uint16_t down = 0xffff;
             static Clock::time_point repeat_at{};
             if (settings_fresh) { down = 0xffff; settings_fresh = false; }
-            const auto& s = host_classic;
             uint16_t bits = 0;
-            if ((s.buttons & CL_UP) || s.ly > .5f) bits |= SETTINGS_UP;
-            if ((s.buttons & CL_DOWN) || s.ly < -.5f) bits |= SETTINGS_DOWN;
-            if ((s.buttons & CL_LEFT) || s.lx < -.5f) bits |= SETTINGS_LEFT;
-            if ((s.buttons & CL_RIGHT) || s.lx > .5f) bits |= SETTINGS_RIGHT;
-            if (s.buttons & CL_A) bits |= SETTINGS_ACCEPT;
-            if (s.buttons & CL_B) bits |= SETTINGS_BACK;
-            if (s.buttons & CL_L) bits |= SETTINGS_PREVIOUS;
-            if (s.buttons & CL_R) bits |= SETTINGS_NEXT;
+            const bool* keys = SDL_GetKeyboardState(nullptr);
+            if (keys[SDL_SCANCODE_UP]) bits |= SETTINGS_UP;
+            if (keys[SDL_SCANCODE_DOWN]) bits |= SETTINGS_DOWN;
+            if (keys[SDL_SCANCODE_LEFT]) bits |= SETTINGS_LEFT;
+            if (keys[SDL_SCANCODE_RIGHT]) bits |= SETTINGS_RIGHT;
+            for (SDL_Gamepad* g : chan_pad) {
+                if (!g) continue;
+                const auto held = [&](SDL_GamepadButton b) { return SDL_GetGamepadButton(g, b); };
+                const float x = axis(g, SDL_GAMEPAD_AXIS_LEFTX), y = axis(g, SDL_GAMEPAD_AXIS_LEFTY);
+                if (held(SDL_GAMEPAD_BUTTON_DPAD_UP) || y < -.5f) bits |= SETTINGS_UP;
+                if (held(SDL_GAMEPAD_BUTTON_DPAD_DOWN) || y > .5f) bits |= SETTINGS_DOWN;
+                if (held(SDL_GAMEPAD_BUTTON_DPAD_LEFT) || x < -.5f) bits |= SETTINGS_LEFT;
+                if (held(SDL_GAMEPAD_BUTTON_DPAD_RIGHT) || x > .5f) bits |= SETTINGS_RIGHT;
+                // Face buttons by place: the bottom one is OK on every layout
+                if (held(SDL_GAMEPAD_BUTTON_SOUTH)) bits |= SETTINGS_ACCEPT;
+                if (held(SDL_GAMEPAD_BUTTON_EAST)) bits |= SETTINGS_BACK;
+                if (held(SDL_GAMEPAD_BUTTON_WEST)) bits |= SETTINGS_DEFAULT;
+                if (held(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER)) bits |= SETTINGS_PREVIOUS;
+                if (held(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER)) bits |= SETTINGS_NEXT;
+            }
             constexpr uint16_t directions = SETTINGS_UP | SETTINGS_DOWN | SETTINGS_LEFT | SETTINGS_RIGHT;
-            const uint16_t pressed = bits & ~down;
+            const uint16_t pressed = (bits & ~down) | menu_events.pressed;
             uint16_t repeating = pressed;
-            if (pressed & directions) repeat_at = now + std::chrono::milliseconds(400);
+            if (bits & ~down & directions) repeat_at = now + std::chrono::milliseconds(300);
             else if ((bits & directions) && now >= repeat_at) {
                 repeating |= bits & directions;
-                repeat_at = now + std::chrono::milliseconds(90);
+                repeat_at = now + std::chrono::milliseconds(83);
             }
             down = bits;
-            if (!settings_page.input(pressed, repeating)) close_settings();
+            menu_events.pressed = pressed;
+            menu_events.repeating = repeating;
+            const bool open = settings_page.input(menu_events);
+            menu_events = {};
+            if (!open) close_settings();
             const uint32_t field = retraces.load();
             const bool tick = field != seen;
             if (tick) { cnt.scanouts++; seen = field; }
