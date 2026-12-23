@@ -21,13 +21,13 @@
     "label": "Download build tools and build the game from your disc",
     "keeps_copy": true,
     "done": [
-      "{data}/Installations/3a2aea79966a7036/GXRP08/ready",
-      "{data}/Installations/3a2aea79966a7036/GXRP08/extract/sys/main.dol",
-      "{data}/Installations/3a2aea79966a7036/GXRP08/generated/symbols.tsv",
-      "{data}/Installations/3a2aea79966a7036/GXRP08/extract/files/data/rkrpg_1.fst",
-      "{data}/Installations/3a2aea79966a7036/GXRP08/fonts/dsp_coef.bin",
-      "{data}/Installations/3a2aea79966a7036/GXRP08/fonts/font_western.bin",
-      "{data}/Installations/3a2aea79966a7036/GXRP08/fonts/font_japanese.bin"
+      "{data}/Installations/dcc739c9541f60a7/GXRP08/ready",
+      "{data}/Installations/dcc739c9541f60a7/GXRP08/extract/sys/main.dol",
+      "{data}/Installations/dcc739c9541f60a7/GXRP08/generated/symbols.tsv",
+      "{data}/Installations/dcc739c9541f60a7/GXRP08/extract/files/data/rkrpg_1.fst",
+      "{data}/Installations/dcc739c9541f60a7/GXRP08/fonts/dsp_coef.bin",
+      "{data}/Installations/dcc739c9541f60a7/GXRP08/fonts/font_western.bin",
+      "{data}/Installations/dcc739c9541f60a7/GXRP08/fonts/font_japanese.bin"
     ]
   },
   "saves": ["{data}/Memory Cards/GXRP08.raw", "{data}/keys.txt", "{data}/graphics.cfg"],
@@ -39,10 +39,23 @@
   },
   "settings": [
     {
+      "id": "difficulty",
+      "label": "Difficulty",
+      "group": "Gameplay",
+      "help": "Every save plays at this difficulty. Hard and Nightmare make enemies hit harder and act sooner.",
+      "in": "args",
+      "choices": [
+        {"label": "In-game setting", "args": []},
+        {"label": "Original", "args": ["--difficulty=original"]},
+        {"label": "Hard", "args": ["--difficulty=hard"]},
+        {"label": "Nightmare", "args": ["--difficulty=nightmare"]}
+      ]
+    },
+    {
       "id": "exp",
       "label": "EXP",
       "group": "Gameplay",
-      "help": "Multiplies the EXP each defeated enemy gives, up to the game's limits.",
+      "help": "Cheat. Multiplies the EXP each defeated enemy gives, up to the game's limits.",
       "in": "args",
       "choices": [
         {"label": "In-game setting", "args": []},
@@ -57,7 +70,7 @@
       "id": "zenny",
       "label": "Zenny",
       "group": "Gameplay",
-      "help": "Multiplies the Zenny each defeated enemy gives, up to the game's limits.",
+      "help": "Cheat. Multiplies the Zenny each defeated enemy gives, up to the game's limits.",
       "in": "args",
       "choices": [
         {"label": "In-game setting", "args": []},
@@ -72,7 +85,7 @@
       "id": "fme",
       "label": "Force Metal Energy",
       "group": "Gameplay",
-      "help": "Multiplies the Force Metal Energy each defeated enemy gives, which the Force Metal Generator spends.",
+      "help": "Cheat. Multiplies the Force Metal Energy each defeated enemy gives, which the Force Metal Generator spends.",
       "in": "args",
       "choices": [
         {"label": "In-game setting", "args": []},
@@ -87,7 +100,7 @@
       "id": "drops",
       "label": "Enemy drops",
       "group": "Gameplay",
-      "help": "Multiplies the chance of each enemy drop (items, weapons and Force Metals), up to 100%.",
+      "help": "Cheat. Multiplies the chance of each enemy drop (items, weapons and Force Metals), up to 100%.",
       "in": "args",
       "choices": [
         {"label": "In-game setting", "args": []},
@@ -112,6 +125,23 @@
       ]
     },
     {
+      "id": "deadzone",
+      "label": "Stick dead zone",
+      "group": "Controls",
+      "help": "How much of a stick's travel round its centre is ignored. The game's own adds none.",
+      "in": "args",
+      "choices": [
+        {"label": "In-game setting", "args": []},
+        {"label": "The game's own", "args": ["--stick-dead-zone=0"]},
+        {"label": "5%", "args": ["--stick-dead-zone=5"]},
+        {"label": "10%", "args": ["--stick-dead-zone=10"]},
+        {"label": "15%", "args": ["--stick-dead-zone=15"]},
+        {"label": "20%", "args": ["--stick-dead-zone=20"]},
+        {"label": "25%", "args": ["--stick-dead-zone=25"]},
+        {"label": "30%", "args": ["--stick-dead-zone=30"]}
+      ]
+    },
+    {
       "id": "invertcamera",
       "label": "Invert horizontal camera",
       "group": "Controls",
@@ -127,10 +157,10 @@
       "id": "window",
       "label": "Window mode",
       "group": "Display",
-      "help": "Automatic opens fullscreen in Big Picture and windowed on desktop.",
+      "help": "In-game setting keeps your choice from the game. Big Picture opens fullscreen unless you choose here.",
       "in": "args",
       "choices": [
-        {"label": "Automatic", "args": []},
+        {"label": "In-game setting", "args": []},
         {"label": "Windowed", "args": ["--windowed"]},
         {"label": "Fullscreen", "args": ["--fullscreen"]}
       ]
@@ -340,9 +370,10 @@
       "id": "language",
       "label": "Language",
       "group": "Interface",
-      "help": "A new memory card uses this language. Existing saves restore their own language.",
+      "help": "Used when the game next starts. A new memory card uses this language; existing saves restore their own.",
       "in": "args",
       "choices": [
+        {"label": "In-game setting", "args": []},
         {"label": "English", "args": ["--language=en"]},
         {"label": "Français", "args": ["--language=fr"]},
         {"label": "Deutsch", "args": ["--language=de"]}

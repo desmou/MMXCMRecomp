@@ -3,9 +3,9 @@
 
 namespace launcher_view {
 // The sidebar: Home, the shared standard's settings tabs that have settings here (recomp-launcher's docs/SETTINGS.md),
-// then Build & updates. A page's command is Home + its place.
-enum class Page { Home, Gameplay, Controls, Display, Graphics, Interface, Build, All };
-enum Command { Home = 210, Gameplay, Controls, Display, Graphics, Interface, Build };
+// then Build & updates. A page's command is Home + its place. Cheats is a page opened from Gameplay, not in the sidebar.
+enum class Page { Home, Gameplay, Controls, Display, Graphics, Interface, Build, Cheats, All };
+enum Command { Home = 210, Gameplay, Controls, Display, Graphics, Interface, Build, Cheats };
 
 RECT initial_bounds(DWORD style);
 void enable_dpi();

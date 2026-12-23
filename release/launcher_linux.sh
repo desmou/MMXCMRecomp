@@ -39,7 +39,7 @@ $app for Linux (experimental)
   $(basename "$0") setup <disc> [--portable] [--no-shortcut]
                        check your European Mega Man X: Command Mission disc ($serial, revision 0: .rvz, .iso, .gcm or
                        .gcz) and build the game from it
-  $(basename "$0") [play] [--fullscreen] [--language=en|fr|de] [--aspect=4:3|16:9|ultrawide] [...]
+  $(basename "$0") [play] [--fullscreen|--windowed] [--language=en|fr|de] [--aspect=4:3|16:9|ultrawide] [...]
                        start the game (the default); a setting given here is kept for later starts
   $(basename "$0") rebuild     build the game again from the files the installation kept
   $(basename "$0") verify      run the game for 15 seconds without a window, as setup does at the end
@@ -49,8 +49,8 @@ $app for Linux (experimental)
   $(basename "$0") shortcut    add the game to the applications menu ($(basename "$0") shortcut --remove takes it away)
 
 --portable keeps the game and saves in a Data folder beside this launcher. In play, F1 opens the settings page
-(resolution, frame rate, widescreen, antialiasing, difficulty, battle rewards), Esc the pause box, F11 switches
-fullscreen, and Ctrl+Shift+R shows the Treasure Radar after the game has started it.
+(Gameplay, Controls, Display, Graphics and Interface), Esc the pause box, F11 switches fullscreen, and Ctrl+Shift+R
+shows the Treasure Radar after the game has started it.
 EOF
 }
 
@@ -144,8 +144,7 @@ managed_prepare() {
 }
 
 # graphics.cfg, as the game and the Windows launcher read and write it (src/wiikit/runtime/graphics_settings.h), with the
-# given changes: widescreen, ultrawide, vsync, samples, supersampling and sixty_hz, as name=value. It is written only when
-# a value changes.
+# given changes as name=value (widescreen, samples, difficulty, language, …). It is written only when a value changes.
 set_graphics() {
   local file="$data/graphics.cfg" input text
   mkdir -p "$data"
@@ -156,7 +155,8 @@ set_graphics() {
     BEGIN {
       height = 0; samples = 0; rate = 0; v["widescreen"] = 0; v["vsync"] = 0; v["show_fps"] = 0
       split("anisotropy 1 supersampling 0 linear_downsample 0 frame_times 0 hdr 0 paper_white 200 peak_nits 0 " \
-            "new_game_difficulty 0 sixty_hz 1 camera_speed 100 ultrawide 0 exp_rate 100 zenny_rate 100 fme_rate 100 drop_rate 100", d, " ")
+            "difficulty 0 fullscreen 0 language 0 sixty_hz 1 camera_speed 100 ultrawide 0 exp_rate 100 zenny_rate 100 " \
+            "fme_rate 100 drop_rate 100", d, " ")
       for (i = 1; i in d; i += 2) v[d[i]] = d[i + 1]
     }
     NR == 1 { valid = $0 == "MMXCM-graphics-v1"; next }
@@ -167,7 +167,10 @@ set_graphics() {
         if (flag(token[4]) && flag(token[5]) && flag(token[6])) {
           v["widescreen"] = token[4]; v["vsync"] = token[5]; v["show_fps"] = token[6]; at = 7
         }
-        for (; at + 1 <= n; at += 2) if (token[at] in v && token[at + 1] ~ /^-?[0-9]+$/) v[token[at]] = token[at + 1]
+        for (; at + 1 <= n; at += 2) {
+          if (token[at] == "new_game_difficulty") token[at] = "difficulty"   # as older builds named it
+          if (token[at] in v && token[at + 1] ~ /^-?[0-9]+$/) v[token[at]] = token[at + 1]
+        }
       }
       count = split(changes, change, " ")
       for (i = 1; i <= count; ++i) {
@@ -179,8 +182,8 @@ set_graphics() {
       print "MMXCM-graphics-v1"
       print height " " samples " " rate
       if (v["widescreen"] || v["vsync"] || v["show_fps"] || v["anisotropy"] > 1 || v["supersampling"] || v["linear_downsample"] ||
-          v["frame_times"] || v["hdr"] || v["paper_white"] != 200 || v["peak_nits"] || v["new_game_difficulty"] ||
-          !v["sixty_hz"] || v["camera_speed"] != 100 || v["ultrawide"] || v["exp_rate"] != 100 || v["zenny_rate"] != 100 ||
+          v["frame_times"] || v["hdr"] || v["paper_white"] != 200 || v["peak_nits"] || v["difficulty"] ||
+          v["fullscreen"] || v["language"] || !v["sixty_hz"] || v["camera_speed"] != 100 || v["ultrawide"] || v["exp_rate"] != 100 || v["zenny_rate"] != 100 ||
           v["fme_rate"] != 100 || v["drop_rate"] != 100)
         print v["widescreen"] " " v["vsync"] " " v["show_fps"]
       if (v["anisotropy"] > 1) print "anisotropy " v["anisotropy"]
@@ -190,7 +193,9 @@ set_graphics() {
       if (v["hdr"]) print "hdr 1"
       if (v["paper_white"] != 200) print "paper_white " v["paper_white"]
       if (v["peak_nits"]) print "peak_nits " v["peak_nits"]
-      if (v["new_game_difficulty"]) print "new_game_difficulty " v["new_game_difficulty"]
+      if (v["difficulty"]) print "difficulty " v["difficulty"]
+      if (v["fullscreen"]) print "fullscreen 1"
+      if (v["language"]) print "language " v["language"]
       if (!v["sixty_hz"]) print "sixty_hz 0"
       if (v["camera_speed"] != 100) print "camera_speed " v["camera_speed"]
       if (v["widescreen"] && v["ultrawide"]) print "ultrawide 1"
@@ -250,13 +255,18 @@ play() {
     fi
   fi
   mkdir -p "$data/Memory Cards" "$data/logs"
-  local window=() language=en changes=() options=() resolution=0 scale=0 arg
-  [ "${RECOMPLAUNCHER_MODE:-}" != bigpicture ] || window=(--fullscreen)
+  local window=() window_choice=0 changes=() options=() resolution=0 scale=0 arg language
   for arg in "$@"; do
     case "$arg" in
-      --fullscreen) window=(--fullscreen) ;;
-      --window|--windowed) window=() ;;
-      --language=en|--language=fr|--language=de) language="${arg#--language=}" ;;
+      # Window mode and Language are kept in graphics.cfg, where the game's settings page keeps them
+      --fullscreen) changes+=(fullscreen=1); window_choice=1 ;;
+      --window|--windowed) changes+=(fullscreen=0); window_choice=1 ;;
+      --language=en) changes+=(language=0) ;;
+      --language=fr) changes+=(language=1) ;;
+      --language=de) changes+=(language=2) ;;
+      --difficulty=original) changes+=(difficulty=0) ;;
+      --difficulty=hard) changes+=(difficulty=1) ;;
+      --difficulty=nightmare) changes+=(difficulty=2) ;;
       --aspect=4:3) changes+=(widescreen=0 ultrawide=0) ;;
       --aspect=16:9) changes+=(widescreen=1 ultrawide=0) ;;
       --aspect=ultrawide) changes+=(widescreen=1 ultrawide=1) ;;
@@ -291,12 +301,21 @@ play() {
       --button-prompts=auto|--button-prompts=keyboard|--button-prompts=playstation|--button-prompts=xbox|--button-prompts=original|--button-prompts=switch)
         options+=(--button-prompts "${arg#--button-prompts=}") ;;
       --invert-camera=on|--invert-camera=off) options+=(--invert-camera "${arg#--invert-camera=}") ;;
+      --stick-dead-zone=0|--stick-dead-zone=5|--stick-dead-zone=10|--stick-dead-zone=15|--stick-dead-zone=20|--stick-dead-zone=25|--stick-dead-zone=30)
+        options+=(--stick-dead-zone "${arg#--stick-dead-zone=}") ;;
       *) echo "Unsupported Play option $arg. Review your launch options (see recomplauncher.json for the choices)." >&2; exit 2 ;;
     esac
   done
   # An internal resolution turns the render scale off, as on the settings page.
   [ "$resolution" = 0 ] || [ "$scale" = 1 ] || changes+=(supersampling=0)
   [ ${#changes[@]} -eq 0 ] || set_graphics "${changes[@]}" || { echo "Could not save the settings to $data/graphics.cfg" >&2; exit 1; }
+  # Big Picture opens fullscreen for this run, unless a Window mode was given
+  [ "${RECOMPLAUNCHER_MODE:-}" != bigpicture ] || [ "$window_choice" = 1 ] || window=(--fullscreen)
+  case "$(awk '$1 == "language" { print $2 }' "$data/graphics.cfg" 2> /dev/null)" in
+    1) language=fr ;;
+    2) language=de ;;
+    *) language=en ;;
+  esac
   # For tests: more wiiboot arguments, separated by spaces (--quit-after 30 ends the run by itself).
   local extra=()
   read -r -a extra <<< "${MMXCM_GAME_ARGS:-}"

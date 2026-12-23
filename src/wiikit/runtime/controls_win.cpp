@@ -8,6 +8,7 @@
 #include "control_bindings.h"
 #include "control_dialog.h"
 #include "default_keys.h"
+#include "graphics_settings.h"
 #include <algorithm>
 #include <fstream>
 #include <iterator>
@@ -310,7 +311,18 @@ struct Editor {
                                 reinterpret_cast<LPARAM>(wide(style_labels[int(style_order[i])]).c_str()));
             if (style_order[i] == draft.prompt_style()) SendDlgItemMessageW(h, IDC_PROMPT_STYLE, CB_SETCURSEL, i, 0);
         }
-        SetDlgItemInt(h, IDC_DEAD_ZONE, draft.dead_zone_percent(), FALSE);
+        // Stick dead zone: the settings page's, the launcher's and RecompLauncher's choices. A value the file holds
+        // otherwise is listed too, so Save keeps it.
+        const int zone = draft.dead_zone_percent();
+        std::vector<int> zones(dead_zone_levels.begin(), dead_zone_levels.end());
+        if (std::find(zones.begin(), zones.end(), zone) == zones.end())
+            zones.insert(std::upper_bound(zones.begin(), zones.end(), zone), zone);
+        for (int z : zones) {
+            const std::wstring label = z ? std::to_wstring(z) + L"%" : L"The game's own";
+            const auto i = SendDlgItemMessageW(h, IDC_DEAD_ZONE, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(label.c_str()));
+            SendDlgItemMessageW(h, IDC_DEAD_ZONE, CB_SETITEMDATA, i, z);
+            if (z == zone) SendDlgItemMessageW(h, IDC_DEAD_ZONE, CB_SETCURSEL, i, 0);
+        }
         CheckDlgButton(h, IDC_INVERT_CAMERA, draft.camera_inverted() ? BST_CHECKED : BST_UNCHECKED);
     }
 };
@@ -362,16 +374,12 @@ INT_PTR CALLBACK dialog(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             e->status("Defaults restored for this input device. Save to apply.");
             break;
         case IDOK: {
-            BOOL valid = FALSE;
-            const auto zone = GetDlgItemInt(h, IDC_DEAD_ZONE, &valid, FALSE);
-            if (!valid || zone > 90) {
-                e->status("Enter a stick dead zone from 0 to 90 percent.");
-                SetFocus(GetDlgItem(h, IDC_DEAD_ZONE));
-                return TRUE;
-            }
+            const auto picked = SendDlgItemMessageW(h, IDC_DEAD_ZONE, CB_GETCURSEL, 0, 0);
+            const int zone = picked >= 0 ? int(SendDlgItemMessageW(h, IDC_DEAD_ZONE, CB_GETITEMDATA, picked, 0))
+                                         : e->draft.dead_zone_percent();
             const auto chosen = SendDlgItemMessageW(h, IDC_PROMPT_STYLE, CB_GETCURSEL, 0, 0);
             const auto style = chosen >= 0 && chosen < LRESULT(std::size(style_order)) ? style_order[chosen] : Style::Auto;
-            e->draft.set_preferences(style, IsDlgButtonChecked(h, IDC_INVERT_CAMERA) == BST_CHECKED, int(zone));
+            e->draft.set_preferences(style, IsDlgButtonChecked(h, IDC_INVERT_CAMERA) == BST_CHECKED, zone);
             save_file(e->path, e->original, e->draft.text);
             e->saved = true;
             EndDialog(h, IDOK);

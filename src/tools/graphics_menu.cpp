@@ -79,15 +79,21 @@ bool edit_page(GraphicsMenu& menu, bool& applied, uint16_t pressed, uint16_t rep
     const auto rows = graphics_tab_rows(menu);
     const int count = static_cast<int>(rows.size());
     const GraphicsRow row = rows[menu.row];
+    const bool opens = row == GraphicsRow::Controls || row == GraphicsRow::Cheats;   // rows that open a page
     if (pressed & back) {
-        return false;
+        if (!menu.cheats) return false;
+        // Back from the Cheats page to its row on Gameplay
+        menu.cheats = false;
+        const auto gameplay = graphics_tab_rows(menu);
+        menu.row = static_cast<int>(std::find(gameplay.begin(), gameplay.end(), GraphicsRow::Cheats) - gameplay.begin());
     } else if (pressed & (previous_tab | next_tab)) {
         const int tabs = graphics_tab_count(menu);
+        menu.cheats = false;
         menu.tab = (menu.tab + tabs + ((pressed & next_tab) ? 1 : -1)) % tabs;
         menu.row = 0;
     } else if (repeating & (up | down)) {
         menu.row = (menu.row + count + ((repeating & up) ? -1 : 1)) % count;
-    } else if ((repeating & (left | right)) && row != GraphicsRow::Controls) {
+    } else if ((repeating & (left | right)) && !opens) {
         int step = (repeating & right) ? 1 : -1;
         auto& draft = menu.draft;
         switch (row) {
@@ -119,10 +125,16 @@ bool edit_page(GraphicsMenu& menu, bool& applied, uint16_t pressed, uint16_t rep
         case GraphicsRow::Hdr: draft.hdr = !draft.hdr; break;
         case GraphicsRow::PaperWhite: draft.paper_white = cycle(draft.paper_white, paper_white_levels, step); break;
         case GraphicsRow::Peak: draft.peak_nits = cycle(draft.peak_nits, peak_levels, step); break;
-        case GraphicsRow::Difficulty: menu.difficulty = cycle(menu.difficulty, std::array{0, 1, 2}, step); break;
+        case GraphicsRow::Difficulty: draft.difficulty = cycle(draft.difficulty, std::array{0, 1, 2}, step); break;
         case GraphicsRow::CameraSpeed: draft.camera_speed = cycle(draft.camera_speed, camera_speeds, step); break;
-        case GraphicsRow::Prompts: menu.prompts = cycle(menu.prompts, std::array{0, 4, 2, 3, 5, 1}, step); break;   // Auto, Original, PlayStation, Xbox, Switch, Keyboard
-        case GraphicsRow::Controls: break;
+        case GraphicsRow::Prompts:      // Auto, Original, PlayStation, Xbox, Switch, Keyboard
+            menu.keys.style = cycle(menu.keys.style, std::array{0, 4, 2, 3, 5, 1}, step);
+            break;
+        case GraphicsRow::DeadZone: menu.keys.dead_zone = cycle(menu.keys.dead_zone, dead_zone_levels, step); break;
+        case GraphicsRow::InvertCamera: menu.keys.invert = !menu.keys.invert; break;
+        case GraphicsRow::WindowMode: draft.fullscreen = !draft.fullscreen; break;
+        case GraphicsRow::Language: draft.language = cycle(draft.language, std::array{0, 1, 2}, step); break;
+        case GraphicsRow::Controls: case GraphicsRow::Cheats: break;
         case GraphicsRow::ExpRate: draft.exp_rate = cycle(draft.exp_rate, reward_rates, step); break;
         case GraphicsRow::ZennyRate: draft.zenny_rate = cycle(draft.zenny_rate, reward_rates, step); break;
         case GraphicsRow::FmeRate: draft.fme_rate = cycle(draft.fme_rate, reward_rates, step); break;
@@ -132,10 +144,14 @@ bool edit_page(GraphicsMenu& menu, bool& applied, uint16_t pressed, uint16_t rep
         menu.result = GraphicsResult::Ready;
     } else if ((pressed & accept) && row == GraphicsRow::Controls) {
         video_edit_controls();
+        menu.keys = video_key_preferences();    // the editor sets the same three
+    } else if ((pressed & accept) && row == GraphicsRow::Cheats) {
+        menu.cheats = true;
+        menu.row = 0;
     } else if ((pressed & accept) && status.result != GraphicsResult::Applying) {
         video_apply_graphics(menu.draft);
-        if (menu.host && menu.difficulty != campaign_difficulty()) choose_campaign_difficulty(menu.difficulty);
-        if (menu.host) video_set_prompt_style(menu.prompts);
+        if (menu.host && menu.draft.difficulty != campaign_difficulty()) choose_campaign_difficulty(menu.draft.difficulty);
+        if (menu.host) video_set_key_preferences(menu.keys);
         applied = true;
         menu.result = GraphicsResult::Applying;
     }
@@ -144,9 +160,11 @@ bool edit_page(GraphicsMenu& menu, bool& applied, uint16_t pressed, uint16_t rep
 
 void trace_page(const char* name, const GraphicsMenu& menu) {
     if (std::getenv("WIIKIT_GRAPHICS_TRACE"))
-        rt_log("%s: page=%d language=%d row=%d height=%d samples=%d rate=%d result=%d wide=%d vsync=%d fps=%d tab=%d difficulty=%d prompts=%d",
+        rt_log("%s: page=%d language=%d row=%d height=%d samples=%d rate=%d result=%d wide=%d vsync=%d fps=%d tab=%d cheats=%d "
+               "difficulty=%d prompts=%d dead_zone=%d invert=%d fullscreen=%d console_language=%d",
                name, int(menu.page), menu.language, menu.row, menu.draft.height, menu.draft.samples, menu.draft.rate, int(menu.result),
-               menu.draft.widescreen, menu.draft.vsync, menu.draft.show_fps, menu.tab, menu.difficulty, menu.prompts);
+               menu.draft.widescreen, menu.draft.vsync, menu.draft.show_fps, menu.tab, menu.cheats, menu.draft.difficulty,
+               menu.keys.style, menu.keys.dead_zone, menu.keys.invert, menu.draft.fullscreen, menu.draft.language);
 }
 
 bool open_host_page() {
@@ -160,8 +178,8 @@ bool open_host_page() {
     host_menu.language = std::min(ld32(menu_language), 2u);
     host_menu.draft = status.active;
     host_menu.host = true;
-    host_menu.difficulty = campaign_difficulty();
-    host_menu.prompts = video_prompt_style();
+    host_menu.draft.difficulty = campaign_difficulty();
+    host_menu.keys = video_key_preferences();
     host_applied = false;
     host_shown = true;
     trace_page("settings-page", host_menu);
@@ -205,6 +223,7 @@ void options(PPCContext& c) {
             } else if (pressed & accept) {
                 menu.page = GraphicsPage::Graphics;
                 menu.row = menu.tab = 0;
+                menu.cheats = false;
                 menu.draft = video_graphics_status().active;
                 menu.result = GraphicsResult::Ready;
                 applied = false;
@@ -245,14 +264,14 @@ bool handle_new_game_input(uint32_t task) {
         // The title handles navigation before confirmation on the same tick.
         if (direction || !(edge & accept)) return false;
         menu.page = GraphicsPage::NewGameDifficulty;
-        menu.row = video_graphics_status().active.new_game_difficulty;
+        menu.row = campaign_difficulty();
         menu.language = std::min(ld32(menu_language), 2u);
     } else if (edge & back) {
         menu.page = GraphicsPage::Hidden;
     } else if (direction) {
         menu.row = cycle(menu.row, std::array{0, 1, 2}, (direction & up) ? -1 : 1);
     } else if (edge & accept) {
-        set_new_game_difficulty(menu.row);
+        choose_new_game_difficulty(menu.row);
         menu.page = GraphicsPage::Hidden;
         consume = false; // Let this fresh A press run the original New Game transition.
     }
@@ -349,7 +368,7 @@ void install_graphics_menu() {
     });
     video_install_graphics("Mega Man X Command Mission", paint_graphics_menu, game_prompt_atlas);
     video_install_settings_page({open_host_page, host_page_input});
-    // 60 Hz unless graphics.cfg holds "sixty_hz 0", the 50 Hz fallback. No menu offers the choice.
+    // 60 Hz unless graphics.cfg holds "sixty_hz 0", the 50 Hz fallback, kept for developers and tests (not a setting).
     if (video_graphics_status().active.sixty_hz) {
         // Generated code from before this hook asks the retail question.
         hw_set_eurgb60(true);

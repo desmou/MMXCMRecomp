@@ -3,9 +3,10 @@
 //     wiiboot EXTRACT_DIR [--nand DIR] [--fonts DIR] [--symbols symbols.tsv] [--mmio-log] [--watch SECONDS]
 //                         [--no-video] [--no-audio] [--scale N] [--frames-ahead N] [--dump DIR]
 //                         [--dump-every N] [--quit-after SECONDS] [--aspect 16:9|4:3]
-//                         [--language en|fr|es|de|it|nl|ja] [--fullscreen] [--window WxH] [--keys FILE]
+//                         [--language en|fr|es|de|it|nl|ja] [--fullscreen | --windowed] [--window WxH] [--keys FILE]
 //                         [--input auto|pad|keyboard] [--shader-list FILE]...
-//                         [--button-prompts STYLE] [--invert-camera on|off] [--card FILE | --no-card]
+//                         [--button-prompts STYLE] [--invert-camera on|off] [--stick-dead-zone PERCENT]
+//                         [--card FILE | --no-card]
 //
 // EXTRACT_DIR comes from `python -m wiikit.disc GAME --extract`. The Wii NAND
 // (saves, SYSCONF) is a host folder, EXTRACT_DIR/../nand by default; its
@@ -16,8 +17,10 @@
 // --input says what channel 1 is: the keyboard, the mouse and the first
 // gamepad at once (auto, the default, unless the key file says otherwise),
 // the pad alone or the keyboard and mouse alone. --button-prompts (auto,
-// keyboard, playstation, xbox, original or switch) and --invert-camera save
-// those choices in the key map as the game starts. The
+// keyboard, playstation, xbox, original or switch), --invert-camera and
+// --stick-dead-zone (0 to 90) save those choices in the key map as the game
+// starts. --fullscreen and --windowed choose the window for this run only;
+// the settings file's Window mode chooses it otherwise. The
 // boot ROM's fonts (font_western.bin, font_japanese.bin) and the DSP ROM's
 // resampling table (dsp_coef.bin) are looked for in EXTRACT_DIR/../fonts:
 // Dolphin's Sys/GC has free ones.
@@ -78,9 +81,10 @@ int main(int argc, char** argv) {
                              "                            [--no-video] [--no-audio] [--scale N] [--frames-ahead N] "
                              "[--dump DIR] [--dump-every N] [--quit-after SECONDS]\n"
                              "                            [--aspect 16:9|4:3] [--language en|fr|es|de|it|nl|ja] "
-                             "[--fullscreen] [--window WxH] [--graphics-config FILE] [--keys FILE]\n"
+                             "[--fullscreen | --windowed] [--window WxH] [--graphics-config FILE] [--keys FILE]\n"
                              "                            [--input auto|pad|keyboard] [--record-input FILE] [--replay-input FILE]\n"
-                             "                            [--button-prompts STYLE] [--invert-camera on|off] [--card FILE | --no-card]\n");
+                             "                            [--button-prompts STYLE] [--invert-camera on|off] [--stick-dead-zone PERCENT]\n"
+                             "                            [--card FILE | --no-card]\n");
         return 2;
     }
     int watch = 0;
@@ -123,6 +127,7 @@ int main(int argc, char** argv) {
             if (so.language < 0) { std::fprintf(stderr, "wiiboot: --language is one of en fr es de it nl ja\n"); return 2; }
             ++i;
         } else if (!std::strcmp(argv[i], "--fullscreen")) vo.fullscreen = true;
+        else if (!std::strcmp(argv[i], "--windowed")) vo.windowed = true;
         else if (!std::strcmp(argv[i], "--keys") && i + 1 < argc) vo.keys = argv[++i];
         else if (!std::strcmp(argv[i], "--shader-cache") && i + 1 < argc) vo.shader_cache = argv[++i];
         else if (!std::strcmp(argv[i], "--shader-list") && i + 1 < argc) vo.shader_lists.push_back(argv[++i]);
@@ -150,6 +155,15 @@ int main(int argc, char** argv) {
                 std::fprintf(stderr, "wiiboot: --invert-camera is on or off\n");
                 return 2;
             }
+        }
+        else if (!std::strcmp(argv[i], "--stick-dead-zone") && i + 1 < argc) {
+            char* end = nullptr;
+            const long zone = std::strtol(argv[++i], &end, 10);
+            if (!*argv[i] || *end || zone < 0 || zone > 90) {
+                std::fprintf(stderr, "wiiboot: --stick-dead-zone is a percentage from 0 to 90\n");
+                return 2;
+            }
+            vo.dead_zone = static_cast<int>(zone);
         }
         else if (!std::strcmp(argv[i], "--window") && i + 1 < argc) {
             if (std::sscanf(argv[++i], "%dx%d", &vo.window_w, &vo.window_h) != 2 || vo.window_w < 64 || vo.window_h < 48) {

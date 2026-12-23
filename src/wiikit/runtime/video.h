@@ -86,7 +86,8 @@ struct VideoOptions {
     int dump_every = 60;                     // one PNG every N retraces
     double quit_after = 0;                   // seconds; 0 = run until the window closes
     bool widescreen = false;                 // the console's screen is 16:9 (SYSCONF), else 4:3
-    bool fullscreen = false;                 // start fullscreen (borderless, at the desktop's mode)
+    bool fullscreen = false;                 // start fullscreen (borderless, at the desktop's mode) this run
+    bool windowed = false;                   // start in a window this run; neither: the settings file's Window mode
     int window_w = 0, window_h = 0;          // the window's size; 0 = 720 lines at the screen's shape
     std::string graphics_file;              // optional per-user graphics preferences override
     std::string keys;                        // the key file: the Remote's buttons on keys and mouse buttons
@@ -97,9 +98,9 @@ struct VideoOptions {
     std::string shader_list;                 // the list this machine's runs add to; empty = none
     std::vector<std::string> shader_lists;   // lists only read (--shader-list): a port's own
     int input = -1;                          // channel 1's sources, INPUT_MODE_* (windows.h has INPUT_*); -1: the key file's
-    // Saved to the key file as the game starts (a launcher's Play options): a controls::Style's number and
-    // the inverted camera, -1 to keep the file's.
-    int prompt_style = -1, invert_camera = -1;
+    // Saved to the key file as the game starts (a launcher's Play options): a controls::Style's number,
+    // the inverted camera and the stick dead zone in percent, -1 to keep the file's.
+    int prompt_style = -1, invert_camera = -1, dead_zone = -1;
 };
 
 enum class GraphicsResult { Ready, Applying, Applied, Unsupported, SaveFailed, LowerSamples };
@@ -141,10 +142,15 @@ struct SettingsPage {
 void video_install_settings_page(SettingsPage page);
 // The bindings editor, as the pause box opens it. For the settings page's input, on the window's thread.
 void video_edit_controls();
-// The "Button prompts" choice of the keys file, as controls::Style's number. Setting it rewrites that
-// file and repaints the prompts. Both on the window's thread.
-int video_prompt_style();
-void video_set_prompt_style(int style);
+// The key file's Button prompts (controls::Style's number), Stick dead zone (percent) and Invert horizontal
+// camera. Setting them rewrites that file and repaints the prompts. Both on the window's thread.
+struct KeyPreferences {
+    int style = 0, dead_zone = 15;
+    bool invert = false;
+    bool operator==(const KeyPreferences&) const = default;
+};
+KeyPreferences video_key_preferences();
+void video_set_key_preferences(const KeyPreferences& preferences);
 enum { INPUT_MODE_AUTO, INPUT_MODE_PAD, INPUT_MODE_KEYBOARD };
 void video_configure(const VideoOptions& o);
 // The host's input as a Wii Remote (read by wpad.cpp): WPAD core button

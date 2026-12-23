@@ -7,16 +7,17 @@
 enum class GraphicsPage { Hidden, Options, Selected, Graphics, NewGameDifficulty };
 enum class GraphicsRow {
     Resolution, Scale, Filter, Aspect, VSync, Msaa, Anisotropy, Rate, ShowFps, FrameTimes,
-    Hdr, PaperWhite, Peak, Difficulty, CameraSpeed, Prompts, Controls, ExpRate, ZennyRate, FmeRate, DropRate
+    Hdr, PaperWhite, Peak, Difficulty, CameraSpeed, Prompts, Controls, ExpRate, ZennyRate, FmeRate, DropRate,
+    Cheats, WindowMode, Language, DeadZone, InvertCamera
 };
 struct GraphicsMenu {
     GraphicsPage page = GraphicsPage::Hidden;
     int language = 0, row = 0;
     int tab = 0;                 // the standard's settings tabs that have rows here; the shoulder buttons change it
+    bool cheats = false;         // on the Cheats page, opened from Gameplay
     GraphicsSettings draft;
     GraphicsResult result = GraphicsResult::Ready;
-    int difficulty = 0;          // the Gameplay tab's draft
-    int prompts = 0;             // and its button prompt style, as controls::Style's number
+    KeyPreferences keys;         // the key file's Button prompts, Stick dead zone and Invert horizontal camera
     bool host = false;           // over the paused game (F1): Gameplay, Controls and Button prompts are there too
     bool operator==(const GraphicsMenu&) const = default;
 };

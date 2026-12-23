@@ -11,11 +11,8 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 # The shared standard's tabs, in their order.
 TABS = ["Gameplay", "Controls", "Display", "Graphics", "Audio", "Interface", "Accessibility"]
-# Settings not in all three places yet, each waiting on the owner's decision, and where they are.
-NOT_IN_GAME = {"Window mode", "Language"}
-NOT_IN_LAUNCHER = {"Window mode"}
-# In the bindings editor, which the page's Controls tab and the launcher's Controls page open.
-IN_EDITOR = {"Invert horizontal camera"}
+# Pages opened from a tab, and the tab they belong to: SETTINGS.md puts the cheats on a page opened from Gameplay.
+PAGES = {"Cheats": "Gameplay"}
 
 
 def source(name):
@@ -33,6 +30,7 @@ class SettingsPlaces(unittest.TestCase):
         self.settings = json.loads(source("recomplauncher.json"))["settings"]
         self.page = source("src/tools/graphics_layout.cpp")
         self.launcher = source("release/LauncherWin.cpp")
+        self.prefs = source("src/wiikit/runtime/graphics_settings.h")
 
     def test_recomplauncher_groups_are_the_standard_tabs_in_order(self):
         groups = [s["group"] for s in self.settings]
@@ -50,28 +48,45 @@ class SettingsPlaces(unittest.TestCase):
             self.assertEqual(title.split()[0], page)
 
     def test_every_setting_has_its_name_in_each_place(self):
-        editor = source("src/tools/windows.rc").replace("&", "")
         for setting in self.settings:
             label = setting["label"]
             with self.subTest(label):
-                if label in IN_EDITOR:
-                    self.assertTrue(f'"{label}"' in editor, "the bindings editor's control")
-                    continue
-                if label not in NOT_IN_LAUNCHER:
-                    self.assertTrue(f'L"{label}"' in self.launcher, "the launcher's field")
-                if label not in NOT_IN_GAME:
-                    self.assertTrue(f'"{label}"' in self.page, "the in-game page's row")
+                self.assertTrue(f'L"{label}"' in self.launcher, "the launcher's field")
+                self.assertTrue(f'"{label}"' in self.page, "the in-game page's row")
+
+    def test_every_setting_is_a_launcher_field(self):
+        fields = {label for _, label in re.findall(r'view::field\(Page::(\w+), L"([^"]+)"', self.launcher)}
+        missing = [s["label"] for s in self.settings if s["label"] not in fields]
+        self.assertEqual(missing, [], "settings with no field in the launcher")
+
+    def test_cheats_are_off_by_default_and_on_the_cheats_page(self):
+        # SETTINGS.md: a cheat is off by default, on the page opened from Gameplay.
+        pages = {label: page for page, label in re.findall(r'view::field\(Page::(\w+), L"([^"]+)"', self.launcher)}
+        cheats = [s for s in self.settings if pages.get(s["label"]) == "Cheats"]
+        self.assertTrue(cheats)
+        for setting in cheats:
+            with self.subTest(setting["label"]):
+                self.assertEqual(setting["group"], "Gameplay")
+                self.assertTrue(setting["help"].startswith("Cheat."))
+                # RecompLauncher starts on the first choice, which leaves the game's own setting alone.
+                self.assertEqual([c["label"] for c in setting["choices"][:2]], ["In-game setting", "Original"])
+                self.assertEqual(setting["choices"][0]["args"], [])
+            with self.subTest(setting["label"], place="game"):
+                flag, value = setting["choices"][1]["args"][0].split("=")
+                self.assertEqual(value, "100")
+                self.assertTrue(re.search(r"\bint " + flag.lstrip("-").replace("-", "_") + r" = 100;", self.prefs))
 
     def test_launcher_fields_are_on_their_recomplauncher_tab(self):
         fields = {label: page for page, label in re.findall(r'view::field\(Page::(\w+), L"([^"]+)"', self.launcher)}
         for setting in self.settings:
             if setting["label"] in fields:
                 with self.subTest(setting["label"]):
-                    self.assertEqual(fields[setting["label"]], setting["group"])
+                    self.assertEqual(PAGES.get(fields[setting["label"]], fields[setting["label"]]), setting["group"])
 
     def test_no_old_names_are_left(self):
         old = ["Antialiasing", "Show FPS", "Render resolution", "Anisotropic filtering", "Peak brightness",
-               "Paper white", "HDR output", "Resolution preset", "Console language", "Disc language", "Game settings"]
+               "Paper white", "HDR output", "Resolution preset", "Console language", "Disc language", "Game settings",
+               "Edit bindings…", "Battle rewards", "Dead zone", "Fullscreen mode"]
         for name in old:
             with self.subTest(name):
                 for text in (self.page, self.launcher, source("recomplauncher.json"), source("README.md")):

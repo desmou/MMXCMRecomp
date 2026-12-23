@@ -58,12 +58,28 @@ constexpr const char* tab_names[][5] = {
     {"Jeu", "Commandes", "Affichage", "Graphismes", "Interface"},
     {"Spiel", "Steuerung", "Anzeige", "Grafik", "Oberfläche"}
 };
-struct GameLabels { const char *difficulty, *edit, *open, *note, *camera, *prompts; };
-constexpr GameLabels game_labels[] = {
-    {"Difficulty", "Edit bindings…", "Open", "The next terminal save will store your choice.", "Camera speed", "Button prompts"},
-    {"Difficulté", "Modifier les touches…", "Ouvrir", "La prochaine sauvegarde au terminal conservera ce choix.", "Vitesse de la caméra", "Icônes des touches"},
-    {"Schwierigkeit", "Belegung ändern…", "Öffnen", "Der nächste Terminal-Speicherstand übernimmt die Auswahl.", "Kamerageschwindigkeit", "Tastensymbole"}
+struct GameLabels {
+    const char *difficulty, *edit, *open, *note, *camera, *prompts;
+    const char *dead_zone, *game_own, *zone_note, *invert, *cheats, *cheats_note;
+    const char *window, *windowed, *fullscreen, *language, *language_note;
 };
+constexpr GameLabels game_labels[] = {
+    {"Difficulty", "Edit keys…", "Open", "Every save plays at this difficulty.", "Camera speed", "Button prompts",
+     "Stick dead zone", "The game's own", "How much of a stick's travel round its centre is ignored.", "Invert horizontal camera",
+     "Cheats", "Battle rewards above the game's own. Each is Original by default.",
+     "Window mode", "Windowed", "Fullscreen", "Language", "Used when the game next starts."},
+    {"Difficulté", "Modifier les touches…", "Ouvrir", "Toutes les sauvegardes se jouent dans cette difficulté.", "Vitesse de la caméra",
+     "Icônes des touches",
+     "Zone morte du stick", "Celle du jeu", "La part de la course du stick ignorée autour du centre.", "Inverser la caméra horizontale",
+     "Triches", "Plus de récompenses de combat. Chacune est d’origine par défaut.",
+     "Mode de fenêtre", "Fenêtré", "Plein écran", "Langue", "Utilisée au prochain démarrage du jeu."},
+    {"Schwierigkeit", "Tasten ändern…", "Öffnen", "Alle Spielstände nutzen diese Schwierigkeit.", "Kamerageschwindigkeit", "Tastensymbole",
+     "Stick-Totzone", "Die des Spiels", "Wie viel vom Weg des Sticks um die Mitte ignoriert wird.", "Horizontale Kamera umkehren",
+     "Cheats", "Mehr Kampfbelohnungen. Jede steht zuerst auf Original.",
+     "Fenstermodus", "Fenster", "Vollbild", "Sprache", "Wird beim nächsten Spielstart verwendet."}
+};
+// Language's choices, each in its own words
+constexpr const char* language_names[] = {"English", "Français", "Deutsch"};
 // Button prompts' choices, by controls::Style's number: Auto, Keyboard, PlayStation, Xbox, Original, Switch.
 constexpr const char* prompt_names[][6] = {
     {"Automatic (as your controller)", "Keyboard", "PlayStation", "Xbox", "The game's own", "Nintendo Switch"},
@@ -81,22 +97,23 @@ constexpr RewardLabels reward_labels[] = {
      "Die Chance jeder Beute wird vervielfacht, bis zu 100 %."}
 };
 using enum GraphicsRow;
-// Each tab's rows, in the launcher's order. HDR and the bindings editor exist on Windows.
-constexpr GraphicsRow gameplay_rows[] = {Difficulty, ExpRate, ZennyRate, FmeRate, DropRate};
+// Each tab's rows, in the launcher's order. HDR and the keys editor exist on Windows.
+constexpr GraphicsRow gameplay_rows[] = {Difficulty, Cheats};
+constexpr GraphicsRow cheats_rows[] = {ExpRate, ZennyRate, FmeRate, DropRate};   // the Cheats page, opened from Gameplay
 #ifdef _WIN32
-constexpr GraphicsRow controls_rows[] = {CameraSpeed, Controls};
-constexpr GraphicsRow display_rows[] = {Rate, Aspect, VSync, Hdr, PaperWhite, Peak};
+constexpr GraphicsRow controls_rows[] = {CameraSpeed, DeadZone, InvertCamera, Controls};
+constexpr GraphicsRow display_rows[] = {WindowMode, Rate, Aspect, VSync, Hdr, PaperWhite, Peak};
 #else
-constexpr GraphicsRow controls_rows[] = {CameraSpeed};
-constexpr GraphicsRow display_rows[] = {Rate, Aspect, VSync};
+constexpr GraphicsRow controls_rows[] = {CameraSpeed, DeadZone, InvertCamera};
+constexpr GraphicsRow display_rows[] = {WindowMode, Rate, Aspect, VSync};
 #endif
 constexpr GraphicsRow graphics_rows[] = {Resolution, Scale, Filter, Msaa, Anisotropy};
-constexpr GraphicsRow interface_rows[] = {ShowFps, Prompts, FrameTimes};
+constexpr GraphicsRow interface_rows[] = {ShowFps, Prompts, FrameTimes, Language};
 constexpr std::span<const GraphicsRow> tab_rows[] = {gameplay_rows, controls_rows, display_rows, graphics_rows, interface_rows};
 // Rows only over the paused game (F1), where a change needs no trip through the game's own menus.
 bool host_only(GraphicsRow r) {
-    return r == Difficulty || r == CameraSpeed || r == Prompts || r == Controls || r == ExpRate || r == ZennyRate ||
-           r == FmeRate || r == DropRate;
+    return r == Difficulty || r == Cheats || r == CameraSpeed || r == DeadZone || r == InvertCamera || r == Prompts ||
+           r == Controls || r == ExpRate || r == ZennyRate || r == FmeRate || r == DropRate;
 }
 struct Tab { int name; std::vector<GraphicsRow> rows; };
 // The tabs this page shows: a tab with none of its rows here is left out.
@@ -113,7 +130,10 @@ std::vector<Tab> tabs_of(const GraphicsMenu& menu) {
 }
 
 int graphics_tab_count(const GraphicsMenu& menu) { return static_cast<int>(tabs_of(menu).size()); }
-std::vector<GraphicsRow> graphics_tab_rows(const GraphicsMenu& menu) { return tabs_of(menu)[menu.tab].rows; }
+std::vector<GraphicsRow> graphics_tab_rows(const GraphicsMenu& menu) {
+    if (menu.cheats) return {std::begin(cheats_rows), std::end(cheats_rows)};
+    return tabs_of(menu)[menu.tab].rows;
+}
 
 void draw_graphics_menu(const GraphicsMenu& menu, GraphicsCanvas& canvas) {
     auto row = [&](int y, bool selected) {
@@ -152,9 +172,12 @@ void draw_graphics_menu(const GraphicsMenu& menu, GraphicsCanvas& canvas) {
             for (int i = 0; i < count; ++i) spare -= widths[i] = canvas.text_width(tab_names[menu.language][tabs[i].name], name_size) + 12;
             if (spare >= 0 || name_size == 9) break;
         }
-        canvas.label(prompts[controls::L], 6, 13, 60, 11);
-        canvas.label(prompts[controls::R], 414, 13, 60, 11, true);
-        for (int i = 0, x = 70; i < count; x += widths[i++]) {
+        const auto& game = game_labels[menu.language];
+        if (menu.cheats)    // a page shows where it is: Gameplay > Cheats
+            canvas.label(std::string(tab_names[menu.language][0]) + " > " + game.cheats, 21, 11, 438, 16);
+        else canvas.label(prompts[controls::L], 6, 13, 60, 11);
+        if (!menu.cheats) canvas.label(prompts[controls::R], 414, 13, 60, 11, true);
+        for (int i = 0, x = 70; i < count && !menu.cheats; x += widths[i++]) {
             widths[i] += spare * (i + 1) / count - spare * i / count;
             if (i == menu.tab) {
                 canvas.fill(x, 7, widths[i] - 4, 30, 0x344e40);
@@ -166,7 +189,6 @@ void draw_graphics_menu(const GraphicsMenu& menu, GraphicsCanvas& canvas) {
                                                        {"HDR", "Blanc de référence HDR", "Hautes lumières HDR"},
                                                        {"HDR", "HDR-Referenzweiß", "HDR-Spitzlichter"}};
         const auto& hdr=hdr_names[menu.language];
-        const auto& game = game_labels[menu.language];
         const auto& rewards = reward_labels[menu.language];
         const auto s = menu.draft;
         const auto rate = [&](int percent) -> std::string {
@@ -195,6 +217,11 @@ void draw_graphics_menu(const GraphicsMenu& menu, GraphicsCanvas& canvas) {
             case GraphicsRow::ZennyRate: return rewards.zenny;
             case GraphicsRow::FmeRate: return rewards.fme;
             case GraphicsRow::DropRate: return rewards.drops;
+            case GraphicsRow::Cheats: return game.cheats;
+            case GraphicsRow::WindowMode: return game.window;
+            case GraphicsRow::Language: return game.language;
+            case GraphicsRow::DeadZone: return game.dead_zone;
+            case GraphicsRow::InvertCamera: return game.invert;
             }
             return {};
         };
@@ -218,10 +245,14 @@ void draw_graphics_menu(const GraphicsMenu& menu, GraphicsCanvas& canvas) {
             case GraphicsRow::Hdr: return s.hdr ? (video_hdr_active() ? "Auto (HDR)" : "Auto (SDR)") : t.off;
             case GraphicsRow::PaperWhite: return std::to_string(s.paper_white) + " cd/m²";
             case GraphicsRow::Peak: return s.peak_nits ? std::to_string(s.peak_nits) + " cd/m²" : t.from_display;
-            case GraphicsRow::Difficulty: return difficulty_labels[menu.language].modes[menu.difficulty];
+            case GraphicsRow::Difficulty: return difficulty_labels[menu.language].modes[std::clamp(s.difficulty, 0, 2)];
             case GraphicsRow::CameraSpeed: return s.camera_speed == 100 ? t.original : s.camera_speed == 150 ? "1.5×" : "2×";
-            case GraphicsRow::Prompts: return prompt_names[menu.language][menu.prompts >= 0 && menu.prompts < 6 ? menu.prompts : 0];
-            case GraphicsRow::Controls: return {};
+            case GraphicsRow::Prompts: return prompt_names[menu.language][menu.keys.style >= 0 && menu.keys.style < 6 ? menu.keys.style : 0];
+            case GraphicsRow::Controls: case GraphicsRow::Cheats: return {};
+            case GraphicsRow::DeadZone: return menu.keys.dead_zone ? std::to_string(menu.keys.dead_zone) + "%" : game.game_own;
+            case GraphicsRow::InvertCamera: return menu.keys.invert ? t.on : t.off;
+            case GraphicsRow::WindowMode: return s.fullscreen ? game.fullscreen : game.windowed;
+            case GraphicsRow::Language: return language_names[std::clamp(s.language, 0, 2)];
             case GraphicsRow::ExpRate: return rate(s.exp_rate);
             case GraphicsRow::ZennyRate: return rate(s.zenny_rate);
             case GraphicsRow::FmeRate: return rate(s.fme_rate);
@@ -229,18 +260,22 @@ void draw_graphics_menu(const GraphicsMenu& menu, GraphicsCanvas& canvas) {
             }
             return {};
         };
-        const auto rows = tabs[menu.tab].rows;
+        const auto rows = graphics_tab_rows(menu);
         const GraphicsRow current = rows[menu.row];
+        const auto opens = [](GraphicsRow r) { return r == GraphicsRow::Controls || r == GraphicsRow::Cheats; };
         for (int i = 0; i < static_cast<int>(rows.size()); ++i) {
             const int y = 47 + 31 * i;
             const bool selected = i == menu.row;
             row(y, selected);
+            // The name at size 16, or smaller until it fits its 222 units
             const std::string label = name(rows[i]);
-            canvas.label(label, 32, y + 1, 222, 16);
+            int name_size = 16;
+            while (name_size > 12 && canvas.text_width(label, name_size) > 222) --name_size;
+            canvas.label(label, 32, y + 1 + (16 - name_size) * 3 / 4, 222, name_size);
             // The value takes the room the name leaves, at size 16 or smaller until it fits.
-            const std::string shown = rows[i] == GraphicsRow::Controls ? "›" :
+            const std::string shown = opens(rows[i]) ? "›" :
                                       selected ? "‹   " + value(rows[i]) + "   ›" : value(rows[i]);
-            const int room = 392 - std::min(canvas.text_width(label, 16), 222);
+            const int room = 392 - std::min(canvas.text_width(label, name_size), 222);
             int size = 16;
             while (size > 11 && canvas.text_width(shown, size) > room) --size;
             canvas.label(shown, 440 - room, y + 1 + (16 - size) * 3 / 4, room, size, true);
@@ -266,17 +301,23 @@ void draw_graphics_menu(const GraphicsMenu& menu, GraphicsCanvas& canvas) {
         };
         if (current == GraphicsRow::Difficulty) {
             note(game.note);
+        } else if (current == GraphicsRow::Cheats) {
+            note(game.cheats_note);
+        } else if (current == GraphicsRow::Language) {
+            note(game.language_note);
+        } else if (current == GraphicsRow::DeadZone) {
+            note(game.zone_note);
         } else if (current == GraphicsRow::ExpRate || current == GraphicsRow::ZennyRate || current == GraphicsRow::FmeRate ||
                    current == GraphicsRow::DropRate) {
             note(current == GraphicsRow::DropRate ? rewards.drop_note : rewards.note);
-        } else if (tabs[menu.tab].name == 2 || tabs[menu.tab].name == 3) {   // Display and Graphics: the picture's sizes
+        } else if (!menu.cheats && (tabs[menu.tab].name == 2 || tabs[menu.tab].name == 3)) {   // Display and Graphics: the picture's sizes
             const auto dims = video_picture_size(s);
             auto size = [](int w, int h) { return std::to_string(w) + "×" + std::to_string(h); };
             canvas.label(std::string(t.internal) + " " + size(dims.internal_w, dims.internal_h) + "     " +
                          t.output + " " + size(dims.output_w, dims.output_h), 24, 269, 436, 14);
         }
         if (result) canvas.label(result, 25, 295, 415, 14);
-        canvas.label(prompts[controls::A] + "  " + (current == GraphicsRow::Controls ? game.open : t.apply) + "     " +
+        canvas.label(prompts[controls::A] + "  " + (opens(current) ? game.open : t.apply) + "     " +
                      prompts[controls::B] + "  " + t.back, 20, 324, 438, 15, true);
     } else {
         bool selected = menu.page == GraphicsPage::Selected;

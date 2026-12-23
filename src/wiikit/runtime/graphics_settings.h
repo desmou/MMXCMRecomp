@@ -18,11 +18,13 @@ struct GraphicsSettings {
     bool hdr = false;
     int paper_white = 200; // cd/m²
     int peak_nits = 0;     // 0 reads the display's peak
-    int new_game_difficulty = 0;
-    bool sixty_hz = true;  // the disc's own 60 Hz video mode, entered as the game starts; false is the 50 Hz fallback, with no menu entry
+    int difficulty = 0;    // Original, Hard, Nightmare: every campaign, whichever save is loaded
+    bool sixty_hz = true;  // the disc's own 60 Hz video mode, entered as the game starts; false is the 50 Hz fallback, for developers and tests
+    bool fullscreen = false; // Window mode; --fullscreen and --windowed choose for one run
+    int language = 0;      // the console language, English, French or German: used when the game next starts
     int camera_speed = 100; // percent of the game's own turning speed for the field camera
     int exp_rate = 100;     // percent of the EXP, Zenny, Force Metal Energy and drop chances defeated enemies give:
-    int zenny_rate = 100;   // one of reward_rates, the Gameplay tab's choices
+    int zenny_rate = 100;   // one of reward_rates, the Cheats page's choices
     int fme_rate = 100;
     int drop_rate = 100;
     bool operator==(const GraphicsSettings&) const = default;
@@ -39,6 +41,7 @@ inline bool valid_reward_rate(int value) {
     return false;
 }
 inline constexpr std::array msaa_levels{0, 2, 4, 8};
+inline constexpr std::array dead_zone_levels{0, 5, 10, 15, 20, 25, 30};   // the key file's Stick dead zone: 0 is the game's own
 inline constexpr std::array paper_white_levels{80, 100, 120, 160, 200, 250, 300, 400};
 inline constexpr std::array peak_levels{0, 400, 600, 800, 1000, 1200, 1500, 2000, 4000};
 inline int available_samples(int requested, unsigned mask) {
@@ -60,7 +63,7 @@ inline bool valid_settings(const GraphicsSettings& s) {
             (s.height >= 480 && s.height <= 7680 && s.height % 480 == 0)) &&
            s.anisotropy == supported_anisotropy(s.anisotropy) &&
            valid_percentage(s.supersampling) &&
-           s.new_game_difficulty >= 0 && s.new_game_difficulty <= 2 && valid_camera_speed(s.camera_speed) &&
+           s.difficulty >= 0 && s.difficulty <= 2 && s.language >= 0 && s.language <= 2 && valid_camera_speed(s.camera_speed) &&
            valid_reward_rate(s.exp_rate) && valid_reward_rate(s.zenny_rate) && valid_reward_rate(s.fme_rate) &&
            valid_reward_rate(s.drop_rate) &&
            s.paper_white >= 80 && s.paper_white <= 400 && (s.peak_nits == 0 || (s.peak_nits >= 400 && s.peak_nits <= 10000)) &&
@@ -90,7 +93,10 @@ inline GraphicsSettings read_graphics_settings(std::istream& input) {
         if (key == "linear_downsample" && (value == 0 || value == 1)) s.linear_downsample = value != 0;
         if (key == "frame_times" && (value == 0 || value == 1)) s.show_frame_times = value != 0;
         if (key == "hdr" && (value == 0 || value == 1)) s.hdr = value != 0;
-        if (key == "new_game_difficulty" && value >= 0 && value <= 2) s.new_game_difficulty = value;
+        // new_game_difficulty: older builds, where it chose only a new campaign's
+        if ((key == "difficulty" || key == "new_game_difficulty") && value >= 0 && value <= 2) s.difficulty = value;
+        if (key == "fullscreen" && (value == 0 || value == 1)) s.fullscreen = value != 0;
+        if (key == "language" && value >= 0 && value <= 2) s.language = value;
         if (key == "paper_white" && value >= 80 && value <= 400) s.paper_white = value;
         if (key == "peak_nits" && (value == 0 || (value >= 400 && value <= 10000))) s.peak_nits = value;
         if (key == "sixty_hz" && (value == 0 || value == 1)) s.sixty_hz = value != 0;
@@ -110,7 +116,7 @@ inline std::string graphics_settings_text(const GraphicsSettings& s) {
     std::string text = "MMXCM-graphics-v1\n" + std::to_string(s.height) + " " +
                        std::to_string(s.samples) + " " + std::to_string(s.rate) + "\n";
     if (s.widescreen || s.vsync || s.show_fps || s.anisotropy > 1 || s.supersampling || s.linear_downsample || s.show_frame_times ||
-        s.hdr || s.paper_white != 200 || s.peak_nits || s.new_game_difficulty || !s.sixty_hz || s.camera_speed != 100 || s.ultrawide ||
+        s.hdr || s.paper_white != 200 || s.peak_nits || s.difficulty || !s.sixty_hz || s.fullscreen || s.language || s.camera_speed != 100 || s.ultrawide ||
         s.exp_rate != 100 || s.zenny_rate != 100 || s.fme_rate != 100 || s.drop_rate != 100)
         text += std::to_string(s.widescreen) + " " + std::to_string(s.vsync) + " " + std::to_string(s.show_fps) + "\n";
     if (s.anisotropy > 1) text += "anisotropy " + std::to_string(s.anisotropy) + "\n";
@@ -120,7 +126,9 @@ inline std::string graphics_settings_text(const GraphicsSettings& s) {
     if (s.hdr) text += "hdr 1\n";
     if (s.paper_white != 200) text += "paper_white " + std::to_string(s.paper_white) + "\n";
     if (s.peak_nits) text += "peak_nits " + std::to_string(s.peak_nits) + "\n";
-    if (s.new_game_difficulty) text += "new_game_difficulty " + std::to_string(s.new_game_difficulty) + "\n";
+    if (s.difficulty) text += "difficulty " + std::to_string(s.difficulty) + "\n";
+    if (s.fullscreen) text += "fullscreen 1\n";
+    if (s.language) text += "language " + std::to_string(s.language) + "\n";
     if (!s.sixty_hz) text += "sixty_hz 0\n";
     if (s.camera_speed != 100) text += "camera_speed " + std::to_string(s.camera_speed) + "\n";
     if (s.widescreen && s.ultrawide) text += "ultrawide 1\n";

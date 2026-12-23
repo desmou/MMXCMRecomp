@@ -53,8 +53,8 @@ Choose your language and press **Play**. The installed game can run offline. Sav
 - If the build stops, open **Build & updates → Open Log**. In an installed copy, **Update Game** retries the build. If first setup never finished, use **Choose RVZ…** and select the same folder.
 - If setup says a folder’s path is too long, or that it could not find part of a path, move the game folder nearer the drive root, such as `C:\Games`, and set it up again.
 - If a save is missing, check the installation mode and memory-card location below.
-- If 3D scenes run at about 30 frames per second, the graphics card is falling behind. Press **F1** and choose a lower resolution or antialiasing level.
-- If a scene misbehaves, the disc’s original 50 Hz mode may get you past it. Close the game and open `graphics.cfg` with Notepad. It is in your [player data folder](#saves-and-removal), or in `recompdata` for RecompLauncher. Add the line `sixty_hz 0` at the end and save. If the file is missing, apply a change in **Options → Graphics…** first. Delete the line to return to 60 Hz, and please report the scene.
+- If 3D scenes run at about 30 frames per second, the graphics card is falling behind. Press **F1** and choose a lower **Internal resolution** or **Anti-aliasing** on the Graphics tab.
+- If a scene misbehaves, please report it with the scene and your settings.
 
 ### Linux
 
@@ -75,7 +75,7 @@ The compiler must be clang 18 or newer, or GCC 13 or newer; Ubuntu 22.04 and Deb
 
 Setup checks the disc as on Windows, lists any missing package with the command that installs it, builds the game, runs it for 15 seconds without a window to check it, and adds **Command Mission Recomp** to the applications menu. `--portable` keeps the game and saves in a `Data` folder beside the launcher instead of `~/.local/share/command-mission-recomp`. `./command-mission-recomp help` lists the other commands. Play takes the same display options as RecompLauncher, such as `--fullscreen`, `--language=fr` or `--aspect=16:9`. After an update, Play builds the game again from the files the previous installation kept, without asking for the disc.
 
-On Linux, HDR, the bindings editor and the texture pack manager are not available yet. Edit `keys.txt` to change the controls (`./command-mission-recomp keys` opens it). The Treasure Radar opens in a window of its own; with it focused, **A**, **B**, **L** and **R** on the keyboard press its buttons.
+On Linux, HDR, the keys editor and the texture pack manager are not available yet. Edit `keys.txt` to change the keys and buttons (`./command-mission-recomp keys` opens it). The Treasure Radar opens in a window of its own; with it focused, **A**, **B**, **L** and **R** on the keyboard press its buttons.
 
 ### Updating
 
@@ -95,13 +95,13 @@ With the game and launcher closed, back up `Memory Cards\GXRP08.raw`, `keys.txt`
 
 ## Settings
 
-Press **F1** during play, or choose **Esc → Graphics**, to open the settings over the paused game. The page has the tabs **Gameplay**, **Controls**, **Display**, **Graphics** and **Interface**; your GameCube **L** and **R** bindings (the controller's shoulder buttons) move between them. Press your **A** binding to apply and **B** to go back. **Options → Graphics…** at the title screen and in Camp opens the Display, Graphics and Interface tabs, without Button prompts.
+Press **F1** during play, or choose **Esc → Graphics**, to open the settings over the paused game. The page has the tabs **Gameplay**, **Controls**, **Display**, **Graphics** and **Interface**; your GameCube **L** and **R** bindings (the controller's shoulder buttons) move between them. Press your **A** binding to apply or to open a page, and **B** to go back. **Options → Graphics…** at the title screen and in Camp opens the Display, Graphics and Interface tabs, without Button prompts.
 
-The launcher has the same tabs in its sidebar, with the same settings in the same order, and RecompLauncher's game settings group them the same way. There, **In-game setting** keeps your choice from the game. Three settings are not in all three places yet: **Difficulty** is chosen in the game only, **Language** in the launcher and RecompLauncher only, and **Window mode** in RecompLauncher only (**F11** switches fullscreen during play).
+The launcher has the same tabs in its sidebar, with the same settings in the same order, and RecompLauncher's game settings group them the same way. There, **In-game setting** keeps your choice from the game. Every setting is in all three places, with the same name and choices.
 
 ### Gameplay
 
-**Difficulty**: choose a mode after **New Game**. Press **A** to start or **B** to return. **Esc → Difficulty** or **Difficulty** on the settings page's **Gameplay** tab changes the current campaign, and terminal saves remember the choice. Older saves load at Original.
+**Difficulty** is one setting for every save: Original, Hard or Nightmare. Choose it on the **Gameplay** tab, during play or in the launcher, or after **New Game** (press **A** to start or **B** to return); **Esc → Difficulty** changes it too. Saves made with earlier versions, which kept their own difficulty, play at the one chosen here.
 
 | Mode | Enemy damage | Enemy speed | Weapon Energy gain |
 | --- | --- | --- | --- |
@@ -113,7 +113,7 @@ The original enemy speed cap and European Action Trigger input timing apply in e
 
 #### Battle rewards
 
-If you have played the game before and want less grinding, four settings multiply what each defeated enemy gives: **EXP**, **Zenny**, **Force Metal Energy** (FME, which the Force Metal Generator spends to make new Force Metals) and **Enemy drops**, the chance of each enemy's item, weapon or Force Metal drop. Each offers Original, 2×, 3×, 5× and 10×. They are on the **Gameplay** tab during play and in the launcher, and in RecompLauncher's game settings. A change applies from the next defeated enemy.
+If you have played the game before and want less grinding, four cheats multiply what each defeated enemy gives: **EXP**, **Zenny**, **Force Metal Energy** (FME, which the Force Metal Generator spends to make new Force Metals) and **Enemy drops**, the chance of each enemy's item, weapon or Force Metal drop. Each offers Original, 2×, 3×, 5× and 10×, and each is Original by default. Choose **Cheats** on the **Gameplay** tab during play, or **Cheats…** on the launcher's Gameplay page; RecompLauncher lists them with its Gameplay settings. A change applies from the next defeated enemy.
 
 The game's own limits still apply: 999,999 of each reward per battle, a drop chance of at most 100% and nine of each item. Treasure chests and shops are unchanged, and saves stay ordinary memory-card saves.
 
@@ -129,14 +129,15 @@ The game's own limits still apply: 999,999 of each reward per battle, a drop cha
 
 During play, **Esc** pauses the game and offers Resume, Quit, Controls, Graphics and Difficulty. **F1** opens the settings, and **F11** or **Alt+Enter** switches fullscreen.
 
-**Camera speed** sets how fast the camera stick turns the view while exploring: Original, 1.5× or 2×.
+**Camera speed** sets how fast the camera stick turns the view while exploring: Original, 1.5× or 2×. **Stick dead zone** is how much of a stick's travel round its centre is ignored: **The game's own** adds none, and 5% to 30% (15% by default) suit worn sticks. **Invert horizontal camera** turns the camera the other way.
 
-**Edit bindings…** is on the **Controls** tab in the launcher after setup and on the settings page during play, and **Esc → Controls** opens it too. Select **Keyboard and mouse** or **Controller**, choose a GameCube control, click **Bind** and press the input you want. For a stick direction, move the stick that way. **Add** keeps an alternate binding, **Clear** removes the row’s bindings, and **Save** applies your changes. The editor also sets the **Button prompts**, adjusts the radial **Stick dead zone** and has **Invert horizontal camera**.
+**Edit keys…** is on the **Controls** tab in the launcher after setup and on the settings page during play, and **Esc → Controls** opens it too. Select **Keyboard and mouse** or **Controller**, choose a GameCube control, click **Bind** and press the input you want. For a stick direction, move the stick that way. **Add** keeps an alternate binding, **Clear** removes the row’s bindings, and **Save** applies your changes. The editor also has **Button prompts**, **Stick dead zone** and **Invert horizontal camera**, the same settings as the tabs.
 
 ### Display
 
 The game runs in the European disc’s own 60 Hz mode. It draws 60 frames per second and plays at the same speed as in the disc’s 50 Hz mode.
 
+- **Window mode** is **Windowed** or **Fullscreen**. **F11** or **Alt+Enter** switches it during play, and the game opens the same way next time.
 - **Frame rate** adds interpolated frames up to the chosen rate, in 3D scenes and on menus, the map and other 2D screens. When nothing on screen moves, the finished picture is shown again to keep the pace steady. Movies play at their encoded rate. **Original** keeps the game's own rate.
 - **Aspect ratio** offers **Original (4:3)**, **Widescreen (16:9)** and **Ultrawide (fills the window)**, which widens the view to the window’s own shape, up to 32:9. The HUD, menus and 2D screens stay centred.
 - **VSync** synchronizes the pictures with the display.
@@ -155,7 +156,7 @@ The game runs in the European disc’s own 60 Hz mode. It draws 60 frames per se
 - **FPS counter** counts every picture shown, including interpolated and repeated ones.
 - **Button prompts**: in **Automatic (as your controller)**, battle and menu prompts follow the last device used: Xbox pictures for most controllers, PlayStation shapes for PlayStation controllers and Nintendo letters for Switch controllers. **The game's own** keeps the game’s GameCube button pictures, and **PlayStation**, **Xbox**, **Nintendo Switch** and **Keyboard** fix the style. With **Nintendo Switch**, A is the right-hand face button and B the bottom one, as on a Switch controller.
 - **Frame-time graph** shows game-frame intervals in green and interpolated presentation intervals in amber.
-- **Language** is the console language the game reads at start (English, Français or Deutsch). A new memory card uses it; existing saves restore their own language.
+- **Language** is the console language (English, Français or Deutsch), used when the game next starts. A new memory card uses it; existing saves restore their own language.
 
 ## Creating a texture pack
 

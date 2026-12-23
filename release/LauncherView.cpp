@@ -225,11 +225,17 @@ const wchar_t* name_of(Page which) {
         return L"Interface";
     case Page::Build:
         return L"Build & updates";
+    case Page::Cheats:
+        return L"Gameplay > Cheats";
     default:
         return L"";
     }
 }
-bool active(int id) { return id >= Home && id <= Build && id - Home == static_cast<int>(page); }
+// The sidebar entry of the page shown; Gameplay's while its Cheats page is
+bool active(int id) {
+    const int shown = page == Page::Cheats ? static_cast<int>(Page::Gameplay) : static_cast<int>(page);
+    return id >= Home && id <= Build && id - Home == shown;
+}
 bool visible(const Element& e) {
     if (e.id == 1)
         return is_installed;

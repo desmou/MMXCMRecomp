@@ -2086,6 +2086,7 @@ void update_graphics() {
             catch_up_until = behind_since = reduce_until = {};
         }
         graphics.active = wanted;
+        if (wanted.fullscreen != old.fullscreen) SDL_SetWindowFullscreen(win, wanted.fullscreen);   // Window mode
         picture_aspect = screen_aspect(wanted);
         if (wanted.vsync != old.vsync) graphics.active.vsync = set_vsync(wanted.vsync, old.vsync);
         if ((wanted.widescreen != old.widescreen || wanted.ultrawide != old.ultrawide) && !opt.window_w &&
@@ -2951,7 +2952,7 @@ int video_install_difficulty(const char* app_name,int (*current)(),void (*choose
         if (dir) { prefs=std::filesystem::path(dir)/"graphics.cfg";SDL_free(dir); }
     }
     std::ifstream input(prefs);
-    return read_graphics_settings(input).new_game_difficulty;
+    return read_graphics_settings(input).difficulty;
 }
 void video_difficulty_notice(const char* event,int mode) {
     if (mode<0 || mode>2) return;
@@ -3131,28 +3132,38 @@ void video_edit_controls() {
     redraw_window = true;
 #endif
 }
-int video_prompt_style() { return static_cast<int>(prompt_bindings.prompt_style()); }
-// The key file's button prompts and inverted camera, the others as they are; -1 keeps one.
-static void save_key_preferences(int style, int camera) {
+KeyPreferences video_key_preferences() {
+    return {static_cast<int>(prompt_bindings.prompt_style()), prompt_bindings.dead_zone_percent(), prompt_bindings.camera_inverted()};
+}
+// The key file's button prompts, inverted camera and stick dead zone, the others as they are; -1 keeps one.
+// The file is written through a temporary file and a rename.
+static void save_key_preferences(int style, int camera, int zone) {
     controls::Document document = prompt_bindings;
-    const auto wanted_style = style >= 0 ? controls::Style(style) : document.prompt_style();
+    const auto wanted_style = style >= 0 && style < static_cast<int>(std::size(controls::style_names)) ? controls::Style(style)
+                                                                                                         : document.prompt_style();
     const bool wanted_camera = camera >= 0 ? camera != 0 : document.camera_inverted();
-    if (wanted_style == document.prompt_style() && wanted_camera == document.camera_inverted()) return;
+    const int wanted_zone = zone >= 0 ? std::min(zone, 90) : document.dead_zone_percent();
+    if (wanted_style == document.prompt_style() && wanted_camera == document.camera_inverted() &&
+        wanted_zone == document.dead_zone_percent()) return;
     const std::string path = opt.keys.empty() ? "keys.txt" : opt.keys;
-    document.set_preferences(wanted_style, wanted_camera, document.dead_zone_percent());
-    FILE* out = std::fopen(path.c_str(), "wb");
-    if (!out || std::fwrite(document.text.data(), 1, document.text.size(), out) != document.text.size()) {
-        rt_log("video: cannot save the button prompts and camera to %s", path.c_str());
-        if (out) std::fclose(out);
-        return;
+    document.set_preferences(wanted_style, wanted_camera, wanted_zone);
+    std::filesystem::path target(path), tmp(target);
+    tmp += ".tmp." + std::to_string(SDL_GetPerformanceCounter());
+    std::error_code error;
+    {
+        std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
+        out.write(document.text.data(), static_cast<std::streamsize>(document.text.size()));
+        out.close();
+        if (out) std::filesystem::rename(tmp, target, error);
+        if (!out || error) {
+            std::filesystem::remove(tmp, error);
+            rt_log("video: cannot save the button prompts, camera and dead zone to %s", path.c_str());
+            return;
+        }
     }
-    std::fclose(out);
     load_keys(path);
 }
-void video_set_prompt_style(int style) {
-    if (style < 0 || style >= static_cast<int>(std::size(controls::style_names)) || style == video_prompt_style()) return;
-    save_key_preferences(style, -1);
-}
+void video_set_key_preferences(const KeyPreferences& p) { save_key_preferences(p.style, p.invert, p.dead_zone); }
 void close_settings() {
     settings_state = Settings::Closed;
     // The frames the game queued before it stopped are drawn in full. The pad stays withheld
@@ -3183,10 +3194,12 @@ void video_run(const char* title) {
     int h0 = opt.window_h ? opt.window_h : 720;
     SDL_WindowFlags wflags = SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE;
     if (paint_overlay) wflags |= SDL_WINDOW_HIGH_PIXEL_DENSITY;
-    if (opt.fullscreen) wflags |= SDL_WINDOW_FULLSCREEN;
+    // Window mode, unless --fullscreen or --windowed chose for this run
+    const bool fullscreen = opt.fullscreen || (graphics.active.fullscreen && !opt.windowed);
+    if (fullscreen) wflags |= SDL_WINDOW_FULLSCREEN;
     win = SDL_CreateWindow(title, w0, h0, wflags);
     if (!win) rt_die("video: SDL_CreateWindow: %s", SDL_GetError());
-    if (paint_overlay && opt.window_w && !opt.fullscreen) {
+    if (paint_overlay && opt.window_w && !fullscreen) {
         float density = SDL_GetWindowPixelDensity(win);
         if (density > 1) {
             SDL_SetWindowSize(win, std::lround(w0 / density), std::lround(h0 / density));
@@ -3213,7 +3226,8 @@ void video_run(const char* title) {
 #endif
     wake = SDL_CreateSemaphore(0);
     load_keys(opt.keys.empty() ? std::string("keys.txt") : opt.keys);
-    if (opt.prompt_style >= 0 || opt.invert_camera >= 0) save_key_preferences(opt.prompt_style, opt.invert_camera);
+    if (opt.prompt_style >= 0 || opt.invert_camera >= 0 || opt.dead_zone >= 0)
+        save_key_preferences(opt.prompt_style, opt.invert_camera, opt.dead_zone);
     picture_aspect = screen_aspect(graphics.active);
     if (paint_overlay) {
         efb_scale = render_scale(graphics.active);
@@ -3280,8 +3294,16 @@ void video_run(const char* title) {
             if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat &&
                 (e.key.scancode == SDL_SCANCODE_F11 ||
                  ((e.key.scancode == SDL_SCANCODE_RETURN || e.key.scancode == SDL_SCANCODE_KP_ENTER) &&
-                  (e.key.mod & SDL_KMOD_ALT))))
-                SDL_SetWindowFullscreen(win, !(SDL_GetWindowFlags(win) & SDL_WINDOW_FULLSCREEN));
+                  (e.key.mod & SDL_KMOD_ALT)))) {
+                const bool full = !(SDL_GetWindowFlags(win) & SDL_WINDOW_FULLSCREEN);
+                SDL_SetWindowFullscreen(win, full);
+                // Window mode follows, and is saved for the next start
+                std::lock_guard lock(graphics_mutex);
+                if (graphics.active.fullscreen != full) {
+                    graphics.active.fullscreen = full;
+                    save_graphics(graphics.active);
+                }
+            }
             // F12: the next frame's GX commands to a file (debugging, as WIIKIT_GXTRACE)
             if (e.type == SDL_EVENT_KEY_DOWN && e.key.scancode == SDL_SCANCODE_F12 && !e.key.repeat)
                 gx_trace_next_frame();
@@ -3315,7 +3337,7 @@ void video_run(const char* title) {
                     const SDL_MessageBoxButtonData modes[]={{SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT,-1,"Cancel"},
                         {0,0,mode_names[0]},{0,1,mode_names[1]},{0,2,mode_names[2]}};
                     const auto caption=std::string("Current difficulty: ")+mode_names[current_difficulty()]+
-                        ". The next terminal save will store your choice.";
+                        ". Every save plays at the difficulty chosen here.";
                     SDL_MessageBoxData select={SDL_MESSAGEBOX_INFORMATION,win,"Difficulty",caption.c_str(),4,modes,nullptr};
                     int mode=-1;
                     if (SDL_ShowMessageBox(&select,&mode) && mode>=0 && mode<=2) choose_difficulty(mode);
