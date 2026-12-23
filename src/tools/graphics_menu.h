@@ -2,6 +2,7 @@
 #include "video.h"
 #include <span>
 #include <string>
+#include <vector>
 
 enum class GraphicsPage { Hidden, Options, Selected, Graphics, NewGameDifficulty };
 enum class GraphicsRow {
@@ -11,16 +12,16 @@ enum class GraphicsRow {
 struct GraphicsMenu {
     GraphicsPage page = GraphicsPage::Hidden;
     int language = 0, row = 0;
-    int tab = 0;                 // the page's rows by category; the shoulder buttons change it
+    int tab = 0;                 // the standard's settings tabs that have rows here; the shoulder buttons change it
     GraphicsSettings draft;
     GraphicsResult result = GraphicsResult::Ready;
-    int difficulty = 0;          // the Game tab's draft
+    int difficulty = 0;          // the Gameplay tab's draft
     int prompts = 0;             // and its button prompt style, as controls::Style's number
-    bool host = false;           // over the paused game (F1): the Game and Rewards tabs are there too
+    bool host = false;           // over the paused game (F1): Gameplay, Controls and Button prompts are there too
     bool operator==(const GraphicsMenu&) const = default;
 };
 int graphics_tab_count(const GraphicsMenu& menu);
-std::span<const GraphicsRow> graphics_tab_rows(const GraphicsMenu& menu);
+std::vector<GraphicsRow> graphics_tab_rows(const GraphicsMenu& menu);
 GraphicsMenu graphics_menu_snapshot();
 bool paint_graphics_menu(int width, int height, std::vector<uint8_t>& pixels);
 void install_graphics_menu();

@@ -305,9 +305,11 @@ struct Editor {
         }
         ListView_SetItemState(list, 0, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
         select_device(Device::Keyboard);
-        for (auto name : style_names)
-            SendDlgItemMessageW(h, IDC_PROMPT_STYLE, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(wide(name).c_str()));
-        SendDlgItemMessageW(h, IDC_PROMPT_STYLE, CB_SETCURSEL, int(draft.prompt_style()), 0);
+        for (int i = 0; i < int(std::size(style_order)); ++i) {
+            SendDlgItemMessageW(h, IDC_PROMPT_STYLE, CB_ADDSTRING, 0,
+                                reinterpret_cast<LPARAM>(wide(style_labels[int(style_order[i])]).c_str()));
+            if (style_order[i] == draft.prompt_style()) SendDlgItemMessageW(h, IDC_PROMPT_STYLE, CB_SETCURSEL, i, 0);
+        }
         SetDlgItemInt(h, IDC_DEAD_ZONE, draft.dead_zone_percent(), FALSE);
         CheckDlgButton(h, IDC_INVERT_CAMERA, draft.camera_inverted() ? BST_CHECKED : BST_UNCHECKED);
     }
@@ -367,7 +369,8 @@ INT_PTR CALLBACK dialog(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                 SetFocus(GetDlgItem(h, IDC_DEAD_ZONE));
                 return TRUE;
             }
-            auto style = Style(SendDlgItemMessageW(h, IDC_PROMPT_STYLE, CB_GETCURSEL, 0, 0));
+            const auto chosen = SendDlgItemMessageW(h, IDC_PROMPT_STYLE, CB_GETCURSEL, 0, 0);
+            const auto style = chosen >= 0 && chosen < LRESULT(std::size(style_order)) ? style_order[chosen] : Style::Auto;
             e->draft.set_preferences(style, IsDlgButtonChecked(h, IDC_INVERT_CAMERA) == BST_CHECKED, int(zone));
             save_file(e->path, e->original, e->draft.text);
             e->saved = true;

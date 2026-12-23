@@ -21,13 +21,13 @@
     "label": "Download build tools and build the game from your disc",
     "keeps_copy": true,
     "done": [
-      "{data}/Installations/a9350b1970e88201/GXRP08/ready",
-      "{data}/Installations/a9350b1970e88201/GXRP08/extract/sys/main.dol",
-      "{data}/Installations/a9350b1970e88201/GXRP08/generated/symbols.tsv",
-      "{data}/Installations/a9350b1970e88201/GXRP08/extract/files/data/rkrpg_1.fst",
-      "{data}/Installations/a9350b1970e88201/GXRP08/fonts/dsp_coef.bin",
-      "{data}/Installations/a9350b1970e88201/GXRP08/fonts/font_western.bin",
-      "{data}/Installations/a9350b1970e88201/GXRP08/fonts/font_japanese.bin"
+      "{data}/Installations/913901c29059a474/GXRP08/ready",
+      "{data}/Installations/913901c29059a474/GXRP08/extract/sys/main.dol",
+      "{data}/Installations/913901c29059a474/GXRP08/generated/symbols.tsv",
+      "{data}/Installations/913901c29059a474/GXRP08/extract/files/data/rkrpg_1.fst",
+      "{data}/Installations/913901c29059a474/GXRP08/fonts/dsp_coef.bin",
+      "{data}/Installations/913901c29059a474/GXRP08/fonts/font_western.bin",
+      "{data}/Installations/913901c29059a474/GXRP08/fonts/font_japanese.bin"
     ]
   },
   "saves": ["{data}/Memory Cards/GXRP08.raw", "{data}/keys.txt", "{data}/graphics.cfg"],
@@ -39,21 +39,69 @@
   },
   "settings": [
     {
-      "id": "language",
-      "label": "Console language",
-      "group": "Game",
-      "help": "A new memory card uses this language. Existing saves restore their own language.",
+      "id": "exp",
+      "label": "EXP",
+      "group": "Gameplay",
+      "help": "Multiplies the EXP each defeated enemy gives, up to the game's limits.",
       "in": "args",
       "choices": [
-        {"label": "English", "args": ["--language=en"]},
-        {"label": "Français", "args": ["--language=fr"]},
-        {"label": "Deutsch", "args": ["--language=de"]}
+        {"label": "In-game setting", "args": []},
+        {"label": "Original", "args": ["--exp-rate=100"]},
+        {"label": "2×", "args": ["--exp-rate=200"]},
+        {"label": "3×", "args": ["--exp-rate=300"]},
+        {"label": "5×", "args": ["--exp-rate=500"]},
+        {"label": "10×", "args": ["--exp-rate=1000"]}
+      ]
+    },
+    {
+      "id": "zenny",
+      "label": "Zenny",
+      "group": "Gameplay",
+      "help": "Multiplies the Zenny each defeated enemy gives, up to the game's limits.",
+      "in": "args",
+      "choices": [
+        {"label": "In-game setting", "args": []},
+        {"label": "Original", "args": ["--zenny-rate=100"]},
+        {"label": "2×", "args": ["--zenny-rate=200"]},
+        {"label": "3×", "args": ["--zenny-rate=300"]},
+        {"label": "5×", "args": ["--zenny-rate=500"]},
+        {"label": "10×", "args": ["--zenny-rate=1000"]}
+      ]
+    },
+    {
+      "id": "fme",
+      "label": "Force Metal Energy",
+      "group": "Gameplay",
+      "help": "Multiplies the Force Metal Energy each defeated enemy gives, which the Force Metal Generator spends.",
+      "in": "args",
+      "choices": [
+        {"label": "In-game setting", "args": []},
+        {"label": "Original", "args": ["--fme-rate=100"]},
+        {"label": "2×", "args": ["--fme-rate=200"]},
+        {"label": "3×", "args": ["--fme-rate=300"]},
+        {"label": "5×", "args": ["--fme-rate=500"]},
+        {"label": "10×", "args": ["--fme-rate=1000"]}
+      ]
+    },
+    {
+      "id": "drops",
+      "label": "Enemy drops",
+      "group": "Gameplay",
+      "help": "Multiplies the chance of each enemy drop (items, weapons and Force Metals), up to 100%.",
+      "in": "args",
+      "choices": [
+        {"label": "In-game setting", "args": []},
+        {"label": "Original", "args": ["--drop-rate=100"]},
+        {"label": "2×", "args": ["--drop-rate=200"]},
+        {"label": "3×", "args": ["--drop-rate=300"]},
+        {"label": "5×", "args": ["--drop-rate=500"]},
+        {"label": "10×", "args": ["--drop-rate=1000"]}
       ]
     },
     {
       "id": "camera",
       "label": "Camera speed",
-      "group": "Game",
+      "group": "Controls",
       "help": "How fast the camera stick turns the view while exploring.",
       "in": "args",
       "choices": [
@@ -61,6 +109,18 @@
         {"label": "Original", "args": ["--camera-speed=100"]},
         {"label": "1.5×", "args": ["--camera-speed=150"]},
         {"label": "2×", "args": ["--camera-speed=200"]}
+      ]
+    },
+    {
+      "id": "invertcamera",
+      "label": "Invert horizontal camera",
+      "group": "Controls",
+      "help": "Inverts the horizontal camera.",
+      "in": "args",
+      "choices": [
+        {"label": "In-game setting", "args": []},
+        {"label": "Off", "args": ["--invert-camera=off"]},
+        {"label": "On", "args": ["--invert-camera=on"]}
       ]
     },
     {
@@ -73,22 +133,6 @@
         {"label": "Automatic", "args": []},
         {"label": "Windowed", "args": ["--windowed"]},
         {"label": "Fullscreen", "args": ["--fullscreen"]}
-      ]
-    },
-    {
-      "id": "resolution",
-      "label": "Resolution",
-      "group": "Display",
-      "help": "The height the game is drawn at. Choosing one returns Render scale to the resolution preset, unless Render scale is chosen too.",
-      "in": "args",
-      "choices": [
-        {"label": "In-game setting", "args": []},
-        {"label": "Match window", "args": ["--resolution=0"]},
-        {"label": "480p", "args": ["--resolution=480"]},
-        {"label": "720p", "args": ["--resolution=720"]},
-        {"label": "1080p", "args": ["--resolution=1080"]},
-        {"label": "1440p", "args": ["--resolution=1440"]},
-        {"label": "2160p", "args": ["--resolution=2160"]}
       ]
     },
     {
@@ -117,62 +161,7 @@
         {"label": "In-game setting", "args": []},
         {"label": "Original (4:3)", "args": ["--aspect=4:3"]},
         {"label": "Widescreen (16:9)", "args": ["--aspect=16:9"]},
-        {"label": "Ultrawide", "args": ["--aspect=ultrawide"]}
-      ]
-    },
-    {
-      "id": "scale",
-      "label": "Render scale",
-      "group": "Display",
-      "help": "Supersampling renders above output resolution and downsamples the image.",
-      "in": "args",
-      "choices": [
-        {"label": "In-game setting", "args": []},
-        {"label": "Resolution preset", "args": ["--render-scale=0"]},
-        {"label": "100%", "args": ["--render-scale=100"]},
-        {"label": "150%", "args": ["--render-scale=150"]},
-        {"label": "200%", "args": ["--render-scale=200"]}
-      ]
-    },
-    {
-      "id": "msaa",
-      "label": "Antialiasing",
-      "group": "Display",
-      "help": "The renderer uses the highest supported sample count up to this choice.",
-      "in": "args",
-      "choices": [
-        {"label": "In-game setting", "args": []},
-        {"label": "Off", "args": ["--msaa=0"]},
-        {"label": "2× MSAA", "args": ["--msaa=2"]},
-        {"label": "4× MSAA", "args": ["--msaa=4"]},
-        {"label": "8× MSAA", "args": ["--msaa=8"]}
-      ]
-    },
-    {
-      "id": "anisotropy",
-      "label": "Texture filtering",
-      "group": "Display",
-      "help": "Anisotropic filtering of the world's textures, up to what the graphics card supports.",
-      "in": "args",
-      "choices": [
-        {"label": "In-game setting", "args": []},
-        {"label": "Original", "args": ["--anisotropy=1"]},
-        {"label": "2× anisotropic", "args": ["--anisotropy=2"]},
-        {"label": "4× anisotropic", "args": ["--anisotropy=4"]},
-        {"label": "8× anisotropic", "args": ["--anisotropy=8"]},
-        {"label": "16× anisotropic", "args": ["--anisotropy=16"]}
-      ]
-    },
-    {
-      "id": "downsampling",
-      "label": "Downsampling",
-      "group": "Display",
-      "help": "How a render scale above 100% is brought down to the window: area averaging or bilinear.",
-      "in": "args",
-      "choices": [
-        {"label": "In-game setting", "args": []},
-        {"label": "Area average", "args": ["--downsampling=area"]},
-        {"label": "Bilinear", "args": ["--downsampling=bilinear"]}
+        {"label": "Ultrawide (fills the window)", "args": ["--aspect=ultrawide"]}
       ]
     },
     {
@@ -188,33 +177,9 @@
       ]
     },
     {
-      "id": "fps",
-      "label": "Show FPS",
-      "group": "Display",
-      "help": "Counts every picture shown, interpolated and repeated ones included.",
-      "in": "args",
-      "choices": [
-        {"label": "In-game setting", "args": []},
-        {"label": "Off", "args": ["--show-fps=off"]},
-        {"label": "On", "args": ["--show-fps=on"]}
-      ]
-    },
-    {
-      "id": "frametimes",
-      "label": "Frame-time graph",
-      "group": "Display",
-      "help": "Game-frame intervals in green and interpolated presentation intervals in amber.",
-      "in": "args",
-      "choices": [
-        {"label": "In-game setting", "args": []},
-        {"label": "Off", "args": ["--frame-times=off"]},
-        {"label": "On", "args": ["--frame-times=on"]}
-      ]
-    },
-    {
       "id": "hdr",
-      "label": "HDR output",
-      "group": "HDR",
+      "label": "HDR",
+      "group": "Display",
       "help": "Windows only. Auto uses HDR when Windows HDR is enabled on the active display.",
       "in": "args",
       "choices": [
@@ -225,8 +190,8 @@
     },
     {
       "id": "paperwhite",
-      "label": "Paper white",
-      "group": "HDR",
+      "label": "HDR paper white",
+      "group": "Display",
       "help": "Windows only. The brightness of ordinary surfaces and text in HDR.",
       "in": "args",
       "choices": [
@@ -243,8 +208,8 @@
     },
     {
       "id": "peak",
-      "label": "Peak brightness",
-      "group": "HDR",
+      "label": "HDR highlights",
+      "group": "Display",
       "help": "Windows only. The ceiling for luminous effects in HDR.",
       "in": "args",
       "choices": [
@@ -261,91 +226,126 @@
       ]
     },
     {
+      "id": "resolution",
+      "label": "Internal resolution",
+      "group": "Graphics",
+      "help": "The height the game is drawn at. Choosing one turns Render scale off, unless Render scale is chosen too.",
+      "in": "args",
+      "choices": [
+        {"label": "In-game setting", "args": []},
+        {"label": "Match window", "args": ["--resolution=0"]},
+        {"label": "Original", "args": ["--resolution=480"]},
+        {"label": "720p", "args": ["--resolution=720"]},
+        {"label": "1080p", "args": ["--resolution=1080"]},
+        {"label": "1440p", "args": ["--resolution=1440"]},
+        {"label": "2160p (4K)", "args": ["--resolution=2160"]}
+      ]
+    },
+    {
+      "id": "scale",
+      "label": "Render scale",
+      "group": "Graphics",
+      "help": "Draws the game above the window's size, as a share of it, and brings the picture down. Off uses Internal resolution.",
+      "in": "args",
+      "choices": [
+        {"label": "In-game setting", "args": []},
+        {"label": "Off", "args": ["--render-scale=0"]},
+        {"label": "100%", "args": ["--render-scale=100"]},
+        {"label": "150%", "args": ["--render-scale=150"]},
+        {"label": "200%", "args": ["--render-scale=200"]}
+      ]
+    },
+    {
+      "id": "downsampling",
+      "label": "Downsampling",
+      "group": "Graphics",
+      "help": "How a render scale above 100% is brought down to the window: area averaging or bilinear.",
+      "in": "args",
+      "choices": [
+        {"label": "In-game setting", "args": []},
+        {"label": "Area average", "args": ["--downsampling=area"]},
+        {"label": "Bilinear", "args": ["--downsampling=bilinear"]}
+      ]
+    },
+    {
+      "id": "msaa",
+      "label": "Anti-aliasing",
+      "group": "Graphics",
+      "help": "The renderer uses the highest supported sample count up to this choice.",
+      "in": "args",
+      "choices": [
+        {"label": "In-game setting", "args": []},
+        {"label": "Off", "args": ["--msaa=0"]},
+        {"label": "2× MSAA", "args": ["--msaa=2"]},
+        {"label": "4× MSAA", "args": ["--msaa=4"]},
+        {"label": "8× MSAA", "args": ["--msaa=8"]}
+      ]
+    },
+    {
+      "id": "anisotropy",
+      "label": "Texture filtering",
+      "group": "Graphics",
+      "help": "Anisotropic filtering of the world's textures, up to what the graphics card supports.",
+      "in": "args",
+      "choices": [
+        {"label": "In-game setting", "args": []},
+        {"label": "Original", "args": ["--anisotropy=1"]},
+        {"label": "2× anisotropic", "args": ["--anisotropy=2"]},
+        {"label": "4× anisotropic", "args": ["--anisotropy=4"]},
+        {"label": "8× anisotropic", "args": ["--anisotropy=8"]},
+        {"label": "16× anisotropic", "args": ["--anisotropy=16"]}
+      ]
+    },
+    {
+      "id": "fps",
+      "label": "FPS counter",
+      "group": "Interface",
+      "help": "Counts every picture shown, interpolated and repeated ones included.",
+      "in": "args",
+      "choices": [
+        {"label": "In-game setting", "args": []},
+        {"label": "Off", "args": ["--show-fps=off"]},
+        {"label": "On", "args": ["--show-fps=on"]}
+      ]
+    },
+    {
       "id": "prompts",
       "label": "Button prompts",
-      "group": "Controls",
-      "help": "Auto follows the last device used. Original keeps the game's own GameCube button pictures.",
+      "group": "Interface",
+      "help": "Automatic follows the last device used. The game's own keeps the game's GameCube button pictures.",
       "in": "args",
       "choices": [
         {"label": "In-game setting", "args": []},
-        {"label": "Auto", "args": ["--button-prompts=auto"]},
-        {"label": "Keyboard", "args": ["--button-prompts=keyboard"]},
-        {"label": "Xbox", "args": ["--button-prompts=xbox"]},
+        {"label": "Automatic (as your controller)", "args": ["--button-prompts=auto"]},
+        {"label": "The game's own", "args": ["--button-prompts=original"]},
         {"label": "PlayStation", "args": ["--button-prompts=playstation"]},
-        {"label": "Switch", "args": ["--button-prompts=switch"]},
-        {"label": "Original", "args": ["--button-prompts=original"]}
+        {"label": "Xbox", "args": ["--button-prompts=xbox"]},
+        {"label": "Nintendo Switch", "args": ["--button-prompts=switch"]},
+        {"label": "Keyboard", "args": ["--button-prompts=keyboard"]}
       ]
     },
     {
-      "id": "invertcamera",
-      "label": "Invert camera",
-      "group": "Controls",
-      "help": "Inverts the horizontal camera.",
+      "id": "frametimes",
+      "label": "Frame-time graph",
+      "group": "Interface",
+      "help": "Game-frame intervals in green and interpolated presentation intervals in amber.",
       "in": "args",
       "choices": [
         {"label": "In-game setting", "args": []},
-        {"label": "Off", "args": ["--invert-camera=off"]},
-        {"label": "On", "args": ["--invert-camera=on"]}
+        {"label": "Off", "args": ["--frame-times=off"]},
+        {"label": "On", "args": ["--frame-times=on"]}
       ]
     },
     {
-      "id": "exp",
-      "label": "EXP",
-      "group": "Rewards",
-      "help": "Multiplies the EXP each defeated enemy gives, up to the game's limits.",
+      "id": "language",
+      "label": "Language",
+      "group": "Interface",
+      "help": "A new memory card uses this language. Existing saves restore their own language.",
       "in": "args",
       "choices": [
-        {"label": "In-game setting", "args": []},
-        {"label": "Original", "args": ["--exp-rate=100"]},
-        {"label": "2×", "args": ["--exp-rate=200"]},
-        {"label": "3×", "args": ["--exp-rate=300"]},
-        {"label": "5×", "args": ["--exp-rate=500"]},
-        {"label": "10×", "args": ["--exp-rate=1000"]}
-      ]
-    },
-    {
-      "id": "zenny",
-      "label": "Zenny",
-      "group": "Rewards",
-      "help": "Multiplies the Zenny each defeated enemy gives, up to the game's limits.",
-      "in": "args",
-      "choices": [
-        {"label": "In-game setting", "args": []},
-        {"label": "Original", "args": ["--zenny-rate=100"]},
-        {"label": "2×", "args": ["--zenny-rate=200"]},
-        {"label": "3×", "args": ["--zenny-rate=300"]},
-        {"label": "5×", "args": ["--zenny-rate=500"]},
-        {"label": "10×", "args": ["--zenny-rate=1000"]}
-      ]
-    },
-    {
-      "id": "fme",
-      "label": "Force Metal Energy",
-      "group": "Rewards",
-      "help": "Multiplies the Force Metal Energy each defeated enemy gives, which the Force Metal Generator spends.",
-      "in": "args",
-      "choices": [
-        {"label": "In-game setting", "args": []},
-        {"label": "Original", "args": ["--fme-rate=100"]},
-        {"label": "2×", "args": ["--fme-rate=200"]},
-        {"label": "3×", "args": ["--fme-rate=300"]},
-        {"label": "5×", "args": ["--fme-rate=500"]},
-        {"label": "10×", "args": ["--fme-rate=1000"]}
-      ]
-    },
-    {
-      "id": "drops",
-      "label": "Enemy drops",
-      "group": "Rewards",
-      "help": "Multiplies the chance of each enemy drop (items, weapons and Force Metals), up to 100%.",
-      "in": "args",
-      "choices": [
-        {"label": "In-game setting", "args": []},
-        {"label": "Original", "args": ["--drop-rate=100"]},
-        {"label": "2×", "args": ["--drop-rate=200"]},
-        {"label": "3×", "args": ["--drop-rate=300"]},
-        {"label": "5×", "args": ["--drop-rate=500"]},
-        {"label": "10×", "args": ["--drop-rate=1000"]}
+        {"label": "English", "args": ["--language=en"]},
+        {"label": "Français", "args": ["--language=fr"]},
+        {"label": "Deutsch", "args": ["--language=de"]}
       ]
     }
   ],

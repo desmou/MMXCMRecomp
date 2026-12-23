@@ -4,11 +4,15 @@
 #include <vector>
 
 namespace {
+// The names and choice words are those of the shared settings standard (recomp-launcher's docs/SETTINGS.md),
+// the same in the launcher and in RecompLauncher's settings; French and German are this page's own.
 struct Labels {
     const char *title, *resolution, *aa, *rate, *display, *original, *off, *unlocked;
     const char *open, *apply, *back, *applied, *applying, *unsupported, *save_failed;
     const char *aspect, *vsync, *fps, *on, *anisotropy;
-    const char *scale, *preset, *filter, *area, *linear, *internal, *output, *frame_times;
+    const char *scale, *window, *filter, *area, *linear, *internal, *output, *frame_times;
+    const char *from_display, *anisotropic;
+    const char* aspects[3];      // Original (4:3), Widescreen (16:9), Ultrawide
 };
 
 struct DifficultyLabels {
@@ -32,33 +36,41 @@ constexpr DifficultyLabels difficulty_labels[] = {
       {"Gegner verursachen 35 % mehr Schaden.", "Ab halber Lebensenergie werden sie noch schneller."}}, "Spiel starten"}
 };
 const Labels strings[] = {
-    {"Graphics", "Render resolution", "Anti-aliasing", "Frame rate", "Match display", "Original", "Off", "Unlocked",
+    {"Graphics", "Internal resolution", "Anti-aliasing", "Frame rate", "Match display", "Original", "Off", "Unlocked",
      "Open graphics settings", "Apply", "Back", "Settings saved", "Applying…", "Mode unavailable", "Applied for this session",
-     "Aspect ratio", "VSync", "Show FPS", "On", "Anisotropic filtering",
-     "Render scale", "Resolution preset", "Downsampling", "Area average", "Bilinear", "Internal", "Output", "Frame-time graph"},
-    {"Graphismes", "Résolution de rendu", "Anticrénelage", "Images par seconde", "Selon l’écran", "D’origine", "Désactivé", "Illimité",
+     "Aspect ratio", "VSync", "FPS counter", "On", "Texture filtering",
+     "Render scale", "Match window", "Downsampling", "Area average", "Bilinear", "Internal", "Output", "Frame-time graph",
+     "From display", "anisotropic", {"Original (4:3)", "Widescreen (16:9)", "Ultrawide (fills the window)"}},
+    {"Graphismes", "Résolution interne", "Anticrénelage", "Images par seconde", "Selon l’écran", "D’origine", "Désactivé", "Illimité",
      "Ouvrir les réglages graphiques", "Appliquer", "Retour", "Réglages enregistrés", "Application…", "Mode indisponible", "Appliqué pour cette session",
-     "Format d’image", "Synchro verticale", "Compteur d’IPS", "Activé", "Filtrage anisotrope",
-     "Échelle de rendu", "Résolution choisie", "Réduction", "Moyenne", "Bilinéaire", "Interne", "Sortie", "Durée des images"},
-    {"Grafik", "Renderauflösung", "Kantenglättung", "Bildrate", "Wie Bildschirm", "Original", "Aus", "Unbegrenzt",
+     "Format d’image", "Synchro verticale", "Compteur d’IPS", "Activé", "Filtrage des textures",
+     "Échelle de rendu", "Selon la fenêtre", "Réduction", "Moyenne", "Bilinéaire", "Interne", "Sortie", "Durée des images",
+     "Selon l’écran", "anisotrope", {"D’origine (4:3)", "Large (16:9)", "Ultra-large (remplit la fenêtre)"}},
+    {"Grafik", "Interne Auflösung", "Kantenglättung", "Bildrate", "Wie Bildschirm", "Original", "Aus", "Unbegrenzt",
      "Grafikeinstellungen öffnen", "Anwenden", "Zurück", "Einstellungen gespeichert", "Wird angewendet…", "Modus nicht verfügbar", "Für diese Sitzung übernommen",
-     "Bildformat", "VSync", "FPS-Anzeige", "Ein", "Anisotrope Filterung",
-     "Renderskalierung", "Auflösungsvorgabe", "Verkleinerung", "Flächenmittel", "Bilinear", "Intern", "Ausgabe", "Framezeit-Diagramm"}
+     "Bildformat", "VSync", "FPS-Anzeige", "Ein", "Texturfilterung",
+     "Renderskalierung", "Wie Fenster", "Verkleinerung", "Flächenmittel", "Bilinear", "Intern", "Ausgabe", "Framezeit-Diagramm",
+     "Vom Bildschirm", "anisotrop", {"Original (4:3)", "Breitbild (16:9)", "Ultrabreit (füllt das Fenster)"}}
 };
-// The page's tabs. HDR output and the bindings editor exist on Windows; the Game and Rewards tabs only
-// over the paused game, where a change needs no trip through the game's own menus.
-constexpr const char* tab_names[][6] = {
-    {"Display", "Quality", "Frame rate", "HDR", "Game", "Rewards"},
-    {"Affichage", "Qualité", "Cadence", "HDR", "Jeu", "Gains"},
-    {"Anzeige", "Qualität", "Bildrate", "HDR", "Spiel", "Beute"}
+// The page's tabs, in the standard's order: Gameplay, Controls, Display, Graphics, Interface.
+constexpr const char* tab_names[][5] = {
+    {"Gameplay", "Controls", "Display", "Graphics", "Interface"},
+    {"Jeu", "Commandes", "Affichage", "Graphismes", "Interface"},
+    {"Spiel", "Steuerung", "Anzeige", "Grafik", "Oberfläche"}
 };
-struct GameLabels { const char *difficulty, *controls, *edit, *open, *note, *camera, *prompts, *keyboard; };
+struct GameLabels { const char *difficulty, *edit, *open, *note, *camera, *prompts; };
 constexpr GameLabels game_labels[] = {
-    {"Difficulty", "Controls", "Edit bindings…", "Open", "The next terminal save will store your choice.", "Camera speed", "Button prompts", "Keyboard"},
-    {"Difficulté", "Commandes", "Modifier les touches…", "Ouvrir", "La prochaine sauvegarde au terminal conservera ce choix.", "Vitesse de la caméra", "Icônes des touches", "Clavier"},
-    {"Schwierigkeit", "Steuerung", "Belegung ändern…", "Öffnen", "Der nächste Terminal-Speicherstand übernimmt die Auswahl.", "Kamerageschwindigkeit", "Tastensymbole", "Tastatur"}
+    {"Difficulty", "Edit bindings…", "Open", "The next terminal save will store your choice.", "Camera speed", "Button prompts"},
+    {"Difficulté", "Modifier les touches…", "Ouvrir", "La prochaine sauvegarde au terminal conservera ce choix.", "Vitesse de la caméra", "Icônes des touches"},
+    {"Schwierigkeit", "Belegung ändern…", "Öffnen", "Der nächste Terminal-Speicherstand übernimmt die Auswahl.", "Kamerageschwindigkeit", "Tastensymbole"}
 };
-// The Rewards tab: what each defeated enemy gives, times the chosen rate, within the game's own limits.
+// Button prompts' choices, by controls::Style's number: Auto, Keyboard, PlayStation, Xbox, Original, Switch.
+constexpr const char* prompt_names[][6] = {
+    {"Automatic (as your controller)", "Keyboard", "PlayStation", "Xbox", "The game's own", "Nintendo Switch"},
+    {"Automatique (selon la manette)", "Clavier", "PlayStation", "Xbox", "Celles du jeu", "Nintendo Switch"},
+    {"Automatisch (wie dein Controller)", "Tastatur", "PlayStation", "Xbox", "Die des Spiels", "Nintendo Switch"}
+};
+// The battle rewards: what each defeated enemy gives, times the chosen rate, within the game's own limits.
 struct RewardLabels { const char *exp, *zenny, *fme, *drops, *note, *drop_note; };
 constexpr RewardLabels reward_labels[] = {
     {"EXP", "Zenny", "Force Metal Energy", "Enemy drops", "Each defeated enemy gives more, up to the game's limits.",
@@ -69,32 +81,39 @@ constexpr RewardLabels reward_labels[] = {
      "Die Chance jeder Beute wird vervielfacht, bis zu 100 %."}
 };
 using enum GraphicsRow;
-constexpr GraphicsRow display_rows[] = {Resolution, Scale, Filter, Aspect, VSync};
-constexpr GraphicsRow quality_rows[] = {Msaa, Anisotropy};
-constexpr GraphicsRow rate_rows[] = {Rate, ShowFps, FrameTimes};
+// Each tab's rows, in the launcher's order. HDR and the bindings editor exist on Windows.
+constexpr GraphicsRow gameplay_rows[] = {Difficulty, ExpRate, ZennyRate, FmeRate, DropRate};
 #ifdef _WIN32
-constexpr GraphicsRow hdr_rows[] = {Hdr, PaperWhite, Peak};
-constexpr GraphicsRow game_rows[] = {Difficulty, CameraSpeed, Prompts, Controls};
+constexpr GraphicsRow controls_rows[] = {CameraSpeed, Controls};
+constexpr GraphicsRow display_rows[] = {Rate, Aspect, VSync, Hdr, PaperWhite, Peak};
 #else
-constexpr GraphicsRow game_rows[] = {Difficulty, CameraSpeed, Prompts};
+constexpr GraphicsRow controls_rows[] = {CameraSpeed};
+constexpr GraphicsRow display_rows[] = {Rate, Aspect, VSync};
 #endif
-constexpr GraphicsRow reward_rows[] = {ExpRate, ZennyRate, FmeRate, DropRate};
-struct Tab { int name; std::span<const GraphicsRow> rows; };
+constexpr GraphicsRow graphics_rows[] = {Resolution, Scale, Filter, Msaa, Anisotropy};
+constexpr GraphicsRow interface_rows[] = {ShowFps, Prompts, FrameTimes};
+constexpr std::span<const GraphicsRow> tab_rows[] = {gameplay_rows, controls_rows, display_rows, graphics_rows, interface_rows};
+// Rows only over the paused game (F1), where a change needs no trip through the game's own menus.
+bool host_only(GraphicsRow r) {
+    return r == Difficulty || r == CameraSpeed || r == Prompts || r == Controls || r == ExpRate || r == ZennyRate ||
+           r == FmeRate || r == DropRate;
+}
+struct Tab { int name; std::vector<GraphicsRow> rows; };
+// The tabs this page shows: a tab with none of its rows here is left out.
 std::vector<Tab> tabs_of(const GraphicsMenu& menu) {
-    std::vector<Tab> tabs = {{0, display_rows}, {1, quality_rows}, {2, rate_rows}};
-#ifdef _WIN32
-    tabs.push_back({3, hdr_rows});
-#endif
-    if (menu.host) {
-        tabs.push_back({4, game_rows});
-        tabs.push_back({5, reward_rows});
+    std::vector<Tab> tabs;
+    for (int i = 0; i < static_cast<int>(std::size(tab_rows)); ++i) {
+        Tab tab{i, {}};
+        for (GraphicsRow r : tab_rows[i])
+            if (menu.host || !host_only(r)) tab.rows.push_back(r);
+        if (!tab.rows.empty()) tabs.push_back(std::move(tab));
     }
     return tabs;
 }
 }
 
 int graphics_tab_count(const GraphicsMenu& menu) { return static_cast<int>(tabs_of(menu).size()); }
-std::span<const GraphicsRow> graphics_tab_rows(const GraphicsMenu& menu) { return tabs_of(menu)[menu.tab].rows; }
+std::vector<GraphicsRow> graphics_tab_rows(const GraphicsMenu& menu) { return tabs_of(menu)[menu.tab].rows; }
 
 void draw_graphics_menu(const GraphicsMenu& menu, GraphicsCanvas& canvas) {
     auto row = [&](int y, bool selected) {
@@ -143,7 +162,9 @@ void draw_graphics_menu(const GraphicsMenu& menu, GraphicsCanvas& canvas) {
             }
             canvas.label(tab_names[menu.language][tabs[i].name], x + 6, 12 + (18 - name_size * 3 / 2) / 2, widths[i] - 12, name_size);
         }
-        static constexpr const char* hdr_names[][3] = {{"HDR output","Paper white","Peak brightness"},{"Sortie HDR","Blanc de référence","Luminosité maximale"},{"HDR-Ausgabe","Referenzweiß","Spitzenhelligkeit"}};
+        static constexpr const char* hdr_names[][3] = {{"HDR", "HDR paper white", "HDR highlights"},
+                                                       {"HDR", "Blanc de référence HDR", "Hautes lumières HDR"},
+                                                       {"HDR", "HDR-Referenzweiß", "HDR-Spitzlichter"}};
         const auto& hdr=hdr_names[menu.language];
         const auto& game = game_labels[menu.language];
         const auto& rewards = reward_labels[menu.language];
@@ -169,7 +190,7 @@ void draw_graphics_menu(const GraphicsMenu& menu, GraphicsCanvas& canvas) {
             case GraphicsRow::Difficulty: return game.difficulty;
             case GraphicsRow::CameraSpeed: return game.camera;
             case GraphicsRow::Prompts: return game.prompts;
-            case GraphicsRow::Controls: return game.controls;
+            case GraphicsRow::Controls: return game.edit;
             case GraphicsRow::ExpRate: return rewards.exp;
             case GraphicsRow::ZennyRate: return rewards.zenny;
             case GraphicsRow::FmeRate: return rewards.fme;
@@ -180,17 +201,15 @@ void draw_graphics_menu(const GraphicsMenu& menu, GraphicsCanvas& canvas) {
         const auto value = [&](GraphicsRow r) -> std::string {
             switch (r) {
             case GraphicsRow::Resolution:
-                return s.supersampling ? t.scale : s.height == 0 ? t.display : s.height == 480 ? t.original :
+                return s.supersampling ? t.scale : s.height == 0 ? t.window : s.height == 480 ? t.original :
                        s.height == 2160 ? "2160p (4K)" : std::to_string(s.height) + "p";
-            case GraphicsRow::Scale: return s.supersampling ? std::to_string(s.supersampling) + "%" : t.preset;
+            case GraphicsRow::Scale: return s.supersampling ? std::to_string(s.supersampling) + "%" : t.off;
             case GraphicsRow::Filter: return s.linear_downsample ? t.linear : t.area;
-            case GraphicsRow::Aspect: {
-                constexpr const char* ultrawide[] = {"Ultrawide", "Ultra-large", "Ultrabreit"};
-                return !s.widescreen ? "4:3" : s.ultrawide ? ultrawide[menu.language] : "16:9";
-            }
+            case GraphicsRow::Aspect: return t.aspects[!s.widescreen ? 0 : s.ultrawide ? 2 : 1];
             case GraphicsRow::VSync: return s.vsync ? t.on : t.off;
             case GraphicsRow::Msaa: return s.samples ? std::to_string(s.samples) + "× MSAA" : t.off;
-            case GraphicsRow::Anisotropy: return s.anisotropy > 1 ? std::to_string(s.anisotropy) + "×" : t.off;
+            case GraphicsRow::Anisotropy:
+                return s.anisotropy > 1 ? std::to_string(s.anisotropy) + "× " + t.anisotropic : t.original;
             case GraphicsRow::Rate:
                 return s.rate == 0 ? t.original : s.rate == -1 ? t.display : s.rate == -2 ? t.unlocked :
                        std::to_string(s.rate) + " fps";
@@ -198,13 +217,11 @@ void draw_graphics_menu(const GraphicsMenu& menu, GraphicsCanvas& canvas) {
             case GraphicsRow::FrameTimes: return s.show_frame_times ? t.on : t.off;
             case GraphicsRow::Hdr: return s.hdr ? (video_hdr_active() ? "Auto (HDR)" : "Auto (SDR)") : t.off;
             case GraphicsRow::PaperWhite: return std::to_string(s.paper_white) + " cd/m²";
-            case GraphicsRow::Peak: return s.peak_nits ? std::to_string(s.peak_nits) + " cd/m²" : t.display;
+            case GraphicsRow::Peak: return s.peak_nits ? std::to_string(s.peak_nits) + " cd/m²" : t.from_display;
             case GraphicsRow::Difficulty: return difficulty_labels[menu.language].modes[menu.difficulty];
             case GraphicsRow::CameraSpeed: return s.camera_speed == 100 ? t.original : s.camera_speed == 150 ? "1.5×" : "2×";
-            case GraphicsRow::Prompts:
-                return menu.prompts == 1 ? game.keyboard : menu.prompts == 2 ? "PlayStation" : menu.prompts == 3 ? "Xbox" :
-                       menu.prompts == 4 ? t.original : menu.prompts == 5 ? "Switch" : "Auto";
-            case GraphicsRow::Controls: return game.edit;
+            case GraphicsRow::Prompts: return prompt_names[menu.language][menu.prompts >= 0 && menu.prompts < 6 ? menu.prompts : 0];
+            case GraphicsRow::Controls: return {};
             case GraphicsRow::ExpRate: return rate(s.exp_rate);
             case GraphicsRow::ZennyRate: return rate(s.zenny_rate);
             case GraphicsRow::FmeRate: return rate(s.fme_rate);
@@ -218,9 +235,15 @@ void draw_graphics_menu(const GraphicsMenu& menu, GraphicsCanvas& canvas) {
             const int y = 47 + 31 * i;
             const bool selected = i == menu.row;
             row(y, selected);
-            canvas.label(name(rows[i]), 32, y + 1, 222, 16);
-            canvas.label(rows[i] == GraphicsRow::Controls ? value(rows[i]) + "   ›" :
-                         selected ? "‹   " + value(rows[i]) + "   ›" : value(rows[i]), 250, y + 1, 190, 16, true);
+            const std::string label = name(rows[i]);
+            canvas.label(label, 32, y + 1, 222, 16);
+            // The value takes the room the name leaves, at size 16 or smaller until it fits.
+            const std::string shown = rows[i] == GraphicsRow::Controls ? "›" :
+                                      selected ? "‹   " + value(rows[i]) + "   ›" : value(rows[i]);
+            const int room = 392 - std::min(canvas.text_width(label, 16), 222);
+            int size = 16;
+            while (size > 11 && canvas.text_width(shown, size) > room) --size;
+            canvas.label(shown, 440 - room, y + 1 + (16 - size) * 3 / 4, room, size, true);
         }
         const char* result = nullptr;
         switch (menu.result) {
@@ -241,11 +264,12 @@ void draw_graphics_menu(const GraphicsMenu& menu, GraphicsCanvas& canvas) {
             while (size > 10 && canvas.text_width(text, size) > 436) --size;
             canvas.label(text, 24, 269 + (21 - size * 3 / 2) / 2, 436, size);
         };
-        if (tabs[menu.tab].name == 4) {
-            if (current == GraphicsRow::Difficulty) note(game.note);
-        } else if (tabs[menu.tab].name == 5) {
+        if (current == GraphicsRow::Difficulty) {
+            note(game.note);
+        } else if (current == GraphicsRow::ExpRate || current == GraphicsRow::ZennyRate || current == GraphicsRow::FmeRate ||
+                   current == GraphicsRow::DropRate) {
             note(current == GraphicsRow::DropRate ? rewards.drop_note : rewards.note);
-        } else {
+        } else if (tabs[menu.tab].name == 2 || tabs[menu.tab].name == 3) {   // Display and Graphics: the picture's sizes
             const auto dims = video_picture_size(s);
             auto size = [](int w, int h) { return std::to_string(w) + "×" + std::to_string(h); };
             canvas.label(std::string(t.internal) + " " + size(dims.internal_w, dims.internal_h) + "     " +

@@ -1,6 +1,6 @@
-// Battle rewards: the Rewards tabs of the settings page and the launcher's
-// Game settings, and RecompLauncher's Rewards settings, choose exp_rate,
-// zenny_rate, fme_rate and drop_rate in graphics.cfg, percentages that
+// Battle rewards: the Gameplay tab, in the settings page, the launcher and
+// RecompLauncher's settings, chooses exp_rate, zenny_rate, fme_rate and
+// drop_rate in graphics.cfg, percentages that
 // multiply what each defeated enemy gives. They are read as each enemy is
 // defeated, so a change applies from the next one; at 100 nothing changes.
 #include "rt.h"

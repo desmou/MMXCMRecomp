@@ -22,7 +22,7 @@ struct GraphicsSettings {
     bool sixty_hz = true;  // the disc's own 60 Hz video mode, entered as the game starts; false is the 50 Hz fallback, with no menu entry
     int camera_speed = 100; // percent of the game's own turning speed for the field camera
     int exp_rate = 100;     // percent of the EXP, Zenny, Force Metal Energy and drop chances defeated enemies give:
-    int zenny_rate = 100;   // one of reward_rates, the Rewards tab's choices
+    int zenny_rate = 100;   // one of reward_rates, the Gameplay tab's choices
     int fme_rate = 100;
     int drop_rate = 100;
     bool operator==(const GraphicsSettings&) const = default;

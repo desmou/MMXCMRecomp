@@ -2,8 +2,10 @@
 #include <windows.h>
 
 namespace launcher_view {
-enum class Page { Home, Display, Rendering, Hdr, Game, Rewards, Controls, Build, All };
-enum Command { Home = 210, Graphics, Game, Controls, Build, Display, Rendering, Hdr, General, Rewards };
+// The sidebar: Home, the shared standard's settings tabs that have settings here (recomp-launcher's docs/SETTINGS.md),
+// then Build & updates. A page's command is Home + its place.
+enum class Page { Home, Gameplay, Controls, Display, Graphics, Interface, Build, All };
+enum Command { Home = 210, Gameplay, Controls, Display, Graphics, Interface, Build };
 
 RECT initial_bounds(DWORD style);
 void enable_dpi();

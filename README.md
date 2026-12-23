@@ -28,7 +28,7 @@ Managed saves, bindings and graphics preferences live under `recompdata` in that
 
 ### 2. Add texture packs (optional)
 
-Open **Game settings → Texture packs…** and select a pack ZIP or its `pack.ini`. Enable the pack and place it above any pack it should override. Changes take effect the next time you launch the game. Disable all packs to restore the artwork from your disc. [Creating a texture pack](#creating-a-texture-pack)
+Open **Graphics → Texture packs…** in the launcher and select a pack ZIP or its `pack.ini`. Enable the pack and place it above any pack it should override. Changes take effect the next time you launch the game. Disable all packs to restore the artwork from your disc. [Creating a texture pack](#creating-a-texture-pack)
 
 ### 3. Check the installation
 
@@ -75,7 +75,7 @@ The compiler must be clang 18 or newer, or GCC 13 or newer; Ubuntu 22.04 and Deb
 
 Setup checks the disc as on Windows, lists any missing package with the command that installs it, builds the game, runs it for 15 seconds without a window to check it, and adds **Command Mission Recomp** to the applications menu. `--portable` keeps the game and saves in a `Data` folder beside the launcher instead of `~/.local/share/command-mission-recomp`. `./command-mission-recomp help` lists the other commands. Play takes the same display options as RecompLauncher, such as `--fullscreen`, `--language=fr` or `--aspect=16:9`. After an update, Play builds the game again from the files the previous installation kept, without asking for the disc.
 
-On Linux, HDR output, the bindings editor and the texture pack manager are not available yet. Edit `keys.txt` to change the controls (`./command-mission-recomp keys` opens it). The Treasure Radar opens in a window of its own; with it focused, **A**, **B**, **L** and **R** on the keyboard press its buttons.
+On Linux, HDR, the bindings editor and the texture pack manager are not available yet. Edit `keys.txt` to change the controls (`./command-mission-recomp keys` opens it). The Treasure Radar opens in a window of its own; with it focused, **A**, **B**, **L** and **R** on the keyboard press its buttons.
 
 ### Updating
 
@@ -93,20 +93,31 @@ From 0.1.3 or older, update by hand once: close the game and old launcher, open 
 
 With the game and launcher closed, back up `Memory Cards\GXRP08.raw`, `keys.txt`, `graphics.cfg` and any custom texture packs. To move a Portable installation, move the whole folder and reopen **Command Mission Recomp.exe**. To uninstall it, back up `Data` outside that folder first. For Standard, remove the dedicated install folder and its Start menu shortcut. Your account retains the player data. If you used a shared folder, remove only the project’s files.
 
-## Graphics
+## Settings
 
-Press **F1** during play to open the settings over the paused game, or choose **Esc → Graphics**. The page has the tabs **Display**, **Quality**, **Frame rate**, **HDR**, **Game** and **Rewards**; your GameCube **L** and **R** bindings (the controller's shoulder buttons) move between them. Press your **A** binding to apply and **B** to go back. The **Game** tab changes the current campaign's difficulty, sets the **Camera speed** (how fast the camera stick turns the view while exploring: Original, 1.5× or 2×), chooses the **Button prompts** and opens the bindings editor. The **Rewards** tab sets the [battle rewards](#battle-rewards). The graphics tabs are also under **Options → Graphics…** at the title screen and in Camp. The same settings are on the launcher’s **Graphics**, **Game settings** and **Controls** pages, and in RecompLauncher’s game settings, where **In-game setting** keeps your choice from the game.
+Press **F1** during play, or choose **Esc → Graphics**, to open the settings over the paused game. The page has the tabs **Gameplay**, **Controls**, **Display**, **Graphics** and **Interface**; your GameCube **L** and **R** bindings (the controller's shoulder buttons) move between them. Press your **A** binding to apply and **B** to go back. **Options → Graphics…** at the title screen and in Camp opens the Display, Graphics and Interface tabs, without Button prompts.
 
-The game runs in the European disc’s own 60 Hz mode. It draws 60 frames per second and plays at the same speed as in the disc’s 50 Hz mode.
+The launcher has the same tabs in its sidebar, with the same settings in the same order, and RecompLauncher's game settings group them the same way. There, **In-game setting** keeps your choice from the game. Three settings are not in all three places yet: **Difficulty** is chosen in the game only, **Language** in the launcher and RecompLauncher only, and **Window mode** in RecompLauncher only (**F11** switches fullscreen during play).
 
-- **Aspect ratio** offers 4:3, 16:9 and **Ultrawide**, which widens the view to the window’s own shape, up to 32:9. The HUD, menus and 2D screens stay centred.
-- **Frame rate** adds interpolated frames up to the chosen rate, in 3D scenes and on menus, the map and other 2D screens. When nothing on screen moves, the finished picture is shown again to keep the pace steady. Movies play at their encoded rate.
-- **Render scale** offers 100%, 150% and 200% per dimension. The menu shows internal and output dimensions and lets you choose area averaging or bilinear downsampling.
-- **Antialiasing** offers up to 8× MSAA at supported resolutions. If the GPU cannot allocate the selected targets, the game uses a lower sample count. Anisotropic filtering reaches 16× on supported hardware.
-- **Frame-time graph** shows game-frame intervals in green and interpolated presentation intervals in amber. The FPS counter counts every picture shown, including interpolated and repeated ones.
-- **HDR output** (Windows only) uses the display’s HDR mode. Enable HDR in Windows, choose **Auto** in the game and use **Paper white** for ordinary surfaces and text. **Peak brightness** sets the ceiling for luminous effects.
+### Gameplay
 
-## Controls
+**Difficulty**: choose a mode after **New Game**. Press **A** to start or **B** to return. **Esc → Difficulty** or **Difficulty** on the settings page's **Gameplay** tab changes the current campaign, and terminal saves remember the choice. Older saves load at Original.
+
+| Mode | Enemy damage | Enemy speed | Weapon Energy gain |
+| --- | --- | --- | --- |
+| Original | Disc values | Disc values | Disc values |
+| Hard | 18% higher | 10% higher | 90% |
+| Nightmare | 35% higher | 18% higher above half LE, 45% higher at or below half LE | 80% |
+
+The original enemy speed cap and European Action Trigger input timing apply in every mode.
+
+#### Battle rewards
+
+If you have played the game before and want less grinding, four settings multiply what each defeated enemy gives: **EXP**, **Zenny**, **Force Metal Energy** (FME, which the Force Metal Generator spends to make new Force Metals) and **Enemy drops**, the chance of each enemy's item, weapon or Force Metal drop. Each offers Original, 2×, 3×, 5× and 10×. They are on the **Gameplay** tab during play and in the launcher, and in RecompLauncher's game settings. A change applies from the next defeated enemy.
+
+The game's own limits still apply: 999,999 of each reward per battle, a drop chance of at most 100% and nine of each item. Treasure chests and shops are unchanged, and saves stay ordinary memory-card saves.
+
+### Controls
 
 | Action | Default keyboard | Controller |
 | --- | --- | --- |
@@ -118,27 +129,33 @@ The game runs in the European disc’s own 60 Hz mode. It draws 60 frames per se
 
 During play, **Esc** pauses the game and offers Resume, Quit, Controls, Graphics and Difficulty. **F1** opens the settings, and **F11** or **Alt+Enter** switches fullscreen.
 
-Choose **Controls → Edit bindings…** in the launcher after setup, or **Esc → Controls** or the settings page's **Game** tab during play. Select **Keyboard and mouse** or **Controller**, choose a GameCube control, click **Bind** and press the input you want. For a stick direction, move the stick that way. **Add** keeps an alternate binding, **Clear** removes the row’s bindings, and **Save** applies your changes.
+**Camera speed** sets how fast the camera stick turns the view while exploring: Original, 1.5× or 2×.
 
-In **Auto**, battle and menu prompts follow the last device used: Xbox pictures for most controllers, PlayStation shapes for PlayStation controllers and Nintendo letters for Switch controllers. You can also select Keyboard, Xbox, PlayStation or Switch prompts, or **Original** to keep the game’s own GameCube button pictures. With **Switch**, A is the right-hand face button and B the bottom one, as on a Switch controller. The same choice is **Button prompts** on the settings page’s **Game** tab. The editor also adjusts the radial stick dead zone and inverts the horizontal camera.
+**Edit bindings…** is on the **Controls** tab in the launcher after setup and on the settings page during play, and **Esc → Controls** opens it too. Select **Keyboard and mouse** or **Controller**, choose a GameCube control, click **Bind** and press the input you want. For a stick direction, move the stick that way. **Add** keeps an alternate binding, **Clear** removes the row’s bindings, and **Save** applies your changes. The editor also sets the **Button prompts**, adjusts the radial **Stick dead zone** and has **Invert horizontal camera**.
 
-## Difficulty
+### Display
 
-Choose a mode after **New Game**. Press **A** to start or **B** to return. **Esc → Difficulty** or the settings page's **Game** tab changes the current campaign, and terminal saves remember the choice. Older saves load at Original.
+The game runs in the European disc’s own 60 Hz mode. It draws 60 frames per second and plays at the same speed as in the disc’s 50 Hz mode.
 
-| Mode | Enemy damage | Enemy speed | Weapon Energy gain |
-| --- | --- | --- | --- |
-| Original | Disc values | Disc values | Disc values |
-| Hard | 18% higher | 10% higher | 90% |
-| Nightmare | 35% higher | 18% higher above half LE, 45% higher at or below half LE | 80% |
+- **Frame rate** adds interpolated frames up to the chosen rate, in 3D scenes and on menus, the map and other 2D screens. When nothing on screen moves, the finished picture is shown again to keep the pace steady. Movies play at their encoded rate. **Original** keeps the game's own rate.
+- **Aspect ratio** offers **Original (4:3)**, **Widescreen (16:9)** and **Ultrawide (fills the window)**, which widens the view to the window’s own shape, up to 32:9. The HUD, menus and 2D screens stay centred.
+- **VSync** synchronizes the pictures with the display.
+- **HDR** (Windows only) uses the display’s HDR mode. Enable HDR in Windows, choose **Auto** in the game and use **HDR paper white** for ordinary surfaces and text. **HDR highlights** sets the ceiling for luminous effects.
 
-The original enemy speed cap and European Action Trigger input timing apply in every mode.
+### Graphics
 
-### Battle rewards
+- **Internal resolution** is the height the game is drawn at: **Match window**, **Original**, 720p, 1080p, 1440p or 2160p (4K).
+- **Render scale** draws the game at 100%, 150% or 200% of the window per dimension instead, and **Downsampling** brings that picture down by area averaging or bilinear filtering. The settings page shows the internal and output dimensions.
+- **Anti-aliasing** offers up to 8× MSAA at supported resolutions. If the GPU cannot allocate the selected targets, the game uses a lower sample count.
+- **Texture filtering** reaches 16× anisotropic on supported hardware.
+- **Texture packs…** in the launcher installs, enables and orders texture packs (see [Add texture packs](#2-add-texture-packs-optional)).
 
-If you have played the game before and want less grinding, four settings multiply what each defeated enemy gives: **EXP**, **Zenny**, **Force Metal Energy** (FME, which the Force Metal Generator spends to make new Force Metals) and **Enemy drops**, the chance of each enemy's item, weapon or Force Metal drop. Each offers Original, 2×, 3×, 5× and 10×. Set them on the settings page's **Rewards** tab during play, under **Game settings → Rewards** in the launcher, or in RecompLauncher's game settings. A change applies from the next defeated enemy.
+### Interface
 
-The game's own limits still apply: 999,999 of each reward per battle, a drop chance of at most 100% and nine of each item. Treasure chests and shops are unchanged, and saves stay ordinary memory-card saves.
+- **FPS counter** counts every picture shown, including interpolated and repeated ones.
+- **Button prompts**: in **Automatic (as your controller)**, battle and menu prompts follow the last device used: Xbox pictures for most controllers, PlayStation shapes for PlayStation controllers and Nintendo letters for Switch controllers. **The game's own** keeps the game’s GameCube button pictures, and **PlayStation**, **Xbox**, **Nintendo Switch** and **Keyboard** fix the style. With **Nintendo Switch**, A is the right-hand face button and B the bottom one, as on a Switch controller.
+- **Frame-time graph** shows game-frame intervals in green and interpolated presentation intervals in amber.
+- **Language** is the console language the game reads at start (English, Français or Deutsch). A new memory card uses it; existing saves restore their own language.
 
 ## Creating a texture pack
 

@@ -13,9 +13,11 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <iterator>
 #include <optional>
 #include <shellapi.h>
 #include <shlobj.h>
+#include <sstream>
 #include <string>
 #include <utility>
 #include <vector>
@@ -30,9 +32,9 @@ bool portable, standalone, managed;
 HWND main_window, status, action, languages, log_button, rebuild, choose_disc, check_update;
 HWND resolution, antialiasing, frame_rate, anisotropy, render_scale, aspect, vsync, show_fps, frame_times, controls_button;
 HWND hdr_output, paper_white, peak_brightness, texture_packs_button;
-HWND exp_rate, zenny_rate, fme_rate, drop_rate, downsampling, camera_speed;
+HWND exp_rate, zenny_rate, fme_rate, drop_rate, downsampling, camera_speed, prompts;
 HWND automatic_updates, change_folder, alternate_disc;
-HWND display_hint, game_hint, rewards_hint, controls_hint;
+HWND gameplay_hint, display_hint, graphics_hint, interface_hint, controls_hint;
 HMENU options;
 HANDLE child = nullptr, setup_job = nullptr;
 bool preparing = false;
@@ -501,6 +503,62 @@ void refresh_samples(GraphicsSettings& s) {
     s.samples = available_samples(s.samples, mask);
     SendMessageW(antialiasing, CB_SETCURSEL, index_of(antialiasing, s.samples), 0);
 }
+// Button prompts is a line of the keys file's [Classic Controller] section, which the game and its bindings editor
+// read and write too. A file or section without the line means Automatic, and every line not written here stays.
+const char* const prompt_words[] = {"Auto", "Keyboard", "PlayStation", "Xbox", "Original", "Switch"};
+std::string trimmed(const std::string& text) {
+    const auto first = text.find_first_not_of(" \t\r"), last = text.find_last_not_of(" \t\r");
+    return first == std::string::npos ? std::string() : text.substr(first, last - first + 1);
+}
+bool same_words(const std::string& a, const char* b) { return _stricmp(a.c_str(), b) == 0; }
+bool prompt_section(const std::string& line) {
+    if (line.size() < 2 || line.front() != '[' || line.find(']') == std::string::npos) return false;
+    const auto name = trimmed(line.substr(1, line.find(']') - 1));
+    return same_words(name, "Classic Controller") || same_words(name, "Classic");
+}
+// The style's number (the order of prompt_words), from the file.
+int read_prompts(const fs::path& path) {
+    std::ifstream in(path, std::ios::binary);
+    bool active = false;
+    int style = 0;
+    for (std::string raw; std::getline(in, raw);) {
+        const auto line = trimmed(raw);
+        if (!line.empty() && line.front() == '[') active = prompt_section(line);
+        else if (active && line.find('=') != std::string::npos &&
+                 same_words(trimmed(line.substr(0, line.find('='))), "Button prompts")) {
+            auto value = trimmed(line.substr(line.find('=') + 1));
+            if (value.find(',') != std::string::npos) value = trimmed(value.substr(value.rfind(',') + 1));
+            for (int i = 0; i < 6; ++i) if (same_words(value, prompt_words[i])) style = i;
+        }
+    }
+    return style;
+}
+void write_prompts(const fs::path& path, int style) {
+    std::string text, out;
+    {
+        std::ifstream in(path, std::ios::binary);
+        text.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    }
+    const std::string line = std::string("Button prompts = ") + prompt_words[style] + "\n";
+    bool active = false, written = false;
+    std::istringstream lines(text);
+    for (std::string raw; std::getline(lines, raw);) {
+        const auto trim = trimmed(raw);
+        if (!trim.empty() && trim.front() == '[') {
+            active = prompt_section(trim);
+            out += raw + "\n";
+            if (active && !written) { out += line; written = true; }
+        } else if (active && trim.find('=') != std::string::npos &&
+                   same_words(trimmed(trim.substr(0, trim.find('='))), "Button prompts")) {
+            continue;   // the line written under the section's heading replaces it
+        } else {
+            out += raw + "\n";
+        }
+    }
+    if (!written) out += (out.empty() || out.ends_with("\n\n") ? "" : "\n") + std::string("[Classic Controller]\n") + line;
+    write_setting(path, out);
+}
+
 void read_graphics() {
     std::ifstream file(graphics_file());
     auto s = read_graphics_settings(file);
@@ -513,9 +571,6 @@ void read_graphics() {
     const int level = index_of(anisotropy, s.anisotropy);
     SendMessageW(anisotropy, CB_SETCURSEL, level < 0 ? last : level, 0);
     SendMessageW(aspect, CB_SETCURSEL, index_of(aspect, !s.widescreen ? 0 : s.ultrawide ? 2 : 1), 0);
-    SendMessageW(vsync, BM_SETCHECK, s.vsync ? BST_CHECKED : BST_UNCHECKED, 0);
-    SendMessageW(show_fps, BM_SETCHECK, s.show_fps ? BST_CHECKED : BST_UNCHECKED, 0);
-    SendMessageW(frame_times, BM_SETCHECK, s.show_frame_times ? BST_CHECKED : BST_UNCHECKED, 0);
     SendMessageW(hdr_output, CB_SETCURSEL, s.hdr ? 1 : 0, 0);
     auto brightness = [](HWND box, int n) {
         if (index_of(box,n)<0) item(box,n,(std::to_wstring(n)+L" cd/m²").c_str());
@@ -524,18 +579,19 @@ void read_graphics() {
     brightness(paper_white,s.paper_white); brightness(peak_brightness,s.peak_nits);
     const std::pair<HWND, int> choices[] = {{exp_rate, s.exp_rate}, {zenny_rate, s.zenny_rate}, {fme_rate, s.fme_rate},
                                             {drop_rate, s.drop_rate}, {downsampling, s.linear_downsample},
-                                            {camera_speed, s.camera_speed}};
+                                            {camera_speed, s.camera_speed}, {vsync, s.vsync}, {show_fps, s.show_fps},
+                                            {frame_times, s.show_frame_times}};
     for (auto [box, value] : choices) SendMessageW(box, CB_SETCURSEL, index_of(box, value), 0);
+    SendMessageW(prompts, CB_SETCURSEL, index_of(prompts, read_prompts(graphics_file().parent_path() / L"keys.txt")), 0);
 }
 void save_graphics() {
-    auto checked = [](HWND box) { return SendMessageW(box, BM_GETCHECK, 0, 0) == BST_CHECKED; };
     std::ifstream in(graphics_file());
     auto s = read_graphics_settings(in); // keeps what has no control here: the 50 Hz fallback and the New Game highlight
     in.close();
     s.height = selected(resolution); s.samples = selected(antialiasing); s.rate = selected(frame_rate);
-    s.widescreen = selected(aspect) > 0; s.ultrawide = selected(aspect) == 2; s.vsync = checked(vsync); s.show_fps = checked(show_fps);
+    s.widescreen = selected(aspect) > 0; s.ultrawide = selected(aspect) == 2; s.vsync = selected(vsync) == 1; s.show_fps = selected(show_fps) == 1;
     s.anisotropy = selected(anisotropy); s.supersampling = selected(render_scale);
-    s.show_frame_times = checked(frame_times);
+    s.show_frame_times = selected(frame_times) == 1;
     s.hdr = selected(hdr_output) == 1;
     s.paper_white = selected(paper_white); s.peak_nits = selected(peak_brightness);
     s.exp_rate = selected(exp_rate); s.zenny_rate = selected(zenny_rate); s.fme_rate = selected(fme_rate); s.drop_rate = selected(drop_rate);
@@ -569,13 +625,14 @@ void refresh(const wchar_t* message = nullptr) {
     EnableMenuItem(options, 107, MF_BYCOMMAND | (idle && !managed ? MF_ENABLED : MF_GRAYED));
     CheckMenuItem(options, 105, MF_BYCOMMAND | (updates::automatic() ? MF_CHECKED : MF_UNCHECKED));
     for (auto control : {languages, resolution, antialiasing, frame_rate, anisotropy, render_scale, aspect, vsync, show_fps, frame_times,
-                         hdr_output,paper_white,peak_brightness,exp_rate,zenny_rate,fme_rate,drop_rate,downsampling,camera_speed})
+                         hdr_output,paper_white,peak_brightness,exp_rate,zenny_rate,fme_rate,drop_rate,downsampling,camera_speed,prompts})
         EnableWindow(control, idle && !standalone);
     EnableWindow(log_button, !log_path.empty());
     EnableWindow(controls_button, current && idle);
+    SetWindowTextW(gameplay_hint, standalone ? L"Gameplay settings unlock after disc setup." : L"");
     SetWindowTextW(display_hint, standalone ? L"Display settings unlock after disc setup." : L"");
-    SetWindowTextW(game_hint, standalone ? L"Game settings unlock after disc setup." : L"");
-    SetWindowTextW(rewards_hint, standalone ? L"Game settings unlock after disc setup." : L"");
+    SetWindowTextW(graphics_hint, standalone ? L"Graphics settings unlock after disc setup." : L"");
+    SetWindowTextW(interface_hint, standalone ? L"Interface settings unlock after disc setup." : L"");
     SetWindowTextW(controls_hint, current
                                       ? L"During play, press Esc and choose Controls to edit the same bindings."
                                       : L"Complete disc setup to edit your bindings.");
@@ -618,34 +675,7 @@ void build_progress(bool failed = false) {
 }
 
 void show_page(int command) {
-    switch (command) {
-    case view::Home:
-        view::change_page(Page::Home);
-        break;
-    case view::Graphics:
-    case view::Display:
-        view::change_page(Page::Display);
-        break;
-    case view::Rendering:
-        view::change_page(Page::Rendering);
-        break;
-    case view::Hdr:
-        view::change_page(Page::Hdr);
-        break;
-    case view::Game:
-    case view::General:
-        view::change_page(Page::Game);
-        break;
-    case view::Rewards:
-        view::change_page(Page::Rewards);
-        break;
-    case view::Controls:
-        view::change_page(Page::Controls);
-        break;
-    case view::Build:
-        view::change_page(Page::Build);
-        break;
-    }
+    if (command >= view::Home && command <= view::Build) view::change_page(static_cast<Page>(command - view::Home));
 }
 LRESULT CALLBACK window_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     try {
@@ -663,86 +693,101 @@ LRESULT CALLBACK window_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             action = view::button(Page::All, L"Play", IDOK, 28, 204, 265, 49);
             choose_disc = view::button(Page::All, L"Choose RVZ…", 106, 28, 204, 265, 49);
             rebuild = view::button(Page::All, L"Use existing installation…", 103, 28, 261, 265, 29);
-            view::button(Page::All, L"Home", view::Home, 28, 306, 265, 34);
-            view::button(Page::All, L"Graphics", view::Graphics, 28, 343, 265, 34);
-            view::button(Page::All, L"Game settings", view::Game, 28, 380, 265, 34);
-            view::button(Page::All, L"Controls", view::Controls, 28, 417, 265, 34);
-            view::button(Page::All, L"Build & updates", view::Build, 28, 454, 265, 34);
+            {
+                // The sidebar: Home, the settings tabs in the shared standard's order, Build & updates; the entries
+                // share the room above the status line.
+                const std::pair<const wchar_t*, Page> entries[] = {
+                    {L"Home", Page::Home}, {L"Gameplay", Page::Gameplay}, {L"Controls", Page::Controls},
+                    {L"Display", Page::Display}, {L"Graphics", Page::Graphics}, {L"Interface", Page::Interface},
+                    {L"Build & updates", Page::Build}};
+                const int step = std::min(37, (518 - 300) / static_cast<int>(std::size(entries)));
+                for (int i = 0; i < static_cast<int>(std::size(entries)); ++i)
+                    view::button(Page::All, entries[i].first, view::Home + static_cast<int>(entries[i].second), 28,
+                                 300 + step * i, 265, step - 3);
+            }
             status = view::label(Page::All, L"", 48, 522, 922, 43);
             SetWindowLongPtrW(status, GWLP_ID, 150);
 
-            view::button(Page::Display, L"Display", view::Display, 375, 118, 143, 33);
-            view::button(Page::Display, L"Rendering", view::Rendering, 526, 118, 143, 33);
-            view::button(Page::Display, L"HDR", view::Hdr, 677, 118, 108, 33);
-            resolution = view::field(Page::Display, L"Resolution", 111, 177);
-            for (int height : {0, 480, 720, 1080, 1440, 2160})
-                item(resolution, height, height ? (std::to_wstring(height) + L"p").c_str() : L"Match window");
-            frame_rate = view::field(Page::Display, L"Frame rate", 113, 222);
+            // Each tab's settings in the order of the in-game page's tab of the same name, one row every 42.
+            auto off_on = [](HWND box) { item(box, 0, L"Off"); item(box, 1, L"On"); };
+            exp_rate = view::field(Page::Gameplay, L"EXP", 124, 177);
+            zenny_rate = view::field(Page::Gameplay, L"Zenny", 125, 219);
+            fme_rate = view::field(Page::Gameplay, L"Force Metal Energy", 126, 261);
+            drop_rate = view::field(Page::Gameplay, L"Enemy drops", 127, 303);
+            for (HWND box : {exp_rate, zenny_rate, fme_rate, drop_rate})
+                for (int rate : reward_rates)
+                    item(box, rate, rate == 100 ? L"Original" : (std::to_wstring(rate / 100) + L"×").c_str());
+            view::label(Page::Gameplay, L"Each defeated enemy gives more, up to the game's limits. "
+                        L"A drop's chance stops at 100%. Difficulty is chosen in the game.", 376, 357, 550, 52);
+            gameplay_hint = view::label(Page::Gameplay, L"", 376, 421, 548, 35);
+
+            camera_speed = view::field(Page::Controls, L"Camera speed", 129, 250);
+            item(camera_speed, 100, L"Original");
+            item(camera_speed, 150, L"1.5×");
+            item(camera_speed, 200, L"2×");
+            view::label(Page::Controls,
+                        L"Bind an input or add an alternate, adjust the stick dead zone, and invert the horizontal "
+                        L"camera.", 376, 298, 544, 46);
+            controls_button = view::button(Page::Controls, L"Edit bindings…", 108, 375, 350, 240, 44);
+            controls_hint = view::label(Page::Controls, L"", 376, 408, 543, 56);
+
+            frame_rate = view::field(Page::Display, L"Frame rate", 113, 177);
             item(frame_rate, 0, L"Original");
             item(frame_rate, -1, L"Match display");
             for (int rate : {60, 120, 144})
                 item(frame_rate, rate, (std::to_wstring(rate) + L" fps").c_str());
             item(frame_rate, -2, L"Unlocked");
-            aspect = view::field(Page::Display, L"Aspect ratio", 114, 267);
+            aspect = view::field(Page::Display, L"Aspect ratio", 114, 219);
             item(aspect, 0, L"Original (4:3)");
             item(aspect, 1, L"Widescreen (16:9)");
             item(aspect, 2, L"Ultrawide (fills the window)");
-            vsync = view::checkbox(Page::Display, L"VSync", 115, 376, 317, 245);
-            show_fps = view::checkbox(Page::Display, L"Show FPS", 116, 657, 317, 260);
-            frame_times = view::checkbox(Page::Display, L"Frame-time graph", 119, 376, 357, 245);
+            vsync = view::field(Page::Display, L"VSync", 115, 261);
+            off_on(vsync);
+            hdr_output = view::field(Page::Display, L"HDR", 120, 303);
+            item(hdr_output, 0, L"Off"); item(hdr_output, 1, L"Auto");
+            paper_white = view::field(Page::Display, L"HDR paper white", 121, 345);
+            for (int n : paper_white_levels) item(paper_white, n, (std::to_wstring(n) + L" cd/m²").c_str());
+            peak_brightness = view::field(Page::Display, L"HDR highlights", 122, 387);
+            for (int n : peak_levels)
+                item(peak_brightness, n, n ? (std::to_wstring(n) + L" cd/m²").c_str() : L"From display");
+            view::label(Page::Display, L"HDR's Auto uses HDR when Windows HDR is on for the display.", 376, 431, 550, 26);
+            display_hint = view::label(Page::Display, L"", 376, 459, 548, 28);
 
-            render_scale = view::field(Page::Rendering, L"Render scale", 118, 177);
+            resolution = view::field(Page::Graphics, L"Internal resolution", 111, 177);
+            for (int height : {0, 480, 720, 1080, 1440, 2160})
+                item(resolution, height, height == 0     ? L"Match window"
+                                         : height == 480  ? L"Original"
+                                         : height == 2160 ? L"2160p (4K)"
+                                                          : (std::to_wstring(height) + L"p").c_str());
+            render_scale = view::field(Page::Graphics, L"Render scale", 118, 219);
             for (int percent : render_percentages)
-                item(render_scale, percent,
-                     percent ? (std::to_wstring(percent) + L"%").c_str() : L"Resolution preset");
-            antialiasing = view::field(Page::Rendering, L"Antialiasing", 112, 221);
-            anisotropy = view::field(Page::Rendering, L"Texture filtering", 117, 265);
+                item(render_scale, percent, percent ? (std::to_wstring(percent) + L"%").c_str() : L"Off");
+            downsampling = view::field(Page::Graphics, L"Downsampling", 128, 261);
+            item(downsampling, 0, L"Area average");
+            item(downsampling, 1, L"Bilinear");
+            antialiasing = view::field(Page::Graphics, L"Anti-aliasing", 112, 303);
+            anisotropy = view::field(Page::Graphics, L"Texture filtering", 117, 345);
             const int limit = display_limits({}).anisotropy;
             for (int level : anisotropy_levels)
                 if (level <= limit)
                     item(anisotropy, level,
                          level == 1 ? L"Original" : (std::to_wstring(level) + L"× anisotropic").c_str());
-            downsampling = view::field(Page::Rendering, L"Downsampling", 128, 309);
-            item(downsampling, 0, L"Area average");
-            item(downsampling, 1, L"Bilinear");
+            texture_packs_button = view::button(Page::Graphics, L"Texture packs…", 123, 375, 395, 222, 38);
+            view::label(Page::Graphics, L"Install, enable or reorder texture packs for this installation.", 615, 395,
+                        323, 42);
+            graphics_hint = view::label(Page::Graphics, L"", 376, 447, 548, 35);
 
-            hdr_output = view::field(Page::Hdr, L"HDR output", 120, 177);
-            item(hdr_output,0,L"Off"); item(hdr_output,1,L"Auto");
-            paper_white = view::field(Page::Hdr, L"Paper white", 121, 226);
-            for (int n : paper_white_levels) item(paper_white,n,(std::to_wstring(n)+L" cd/m²").c_str());
-            peak_brightness = view::field(Page::Hdr, L"Peak brightness", 122, 275);
-            for (int n : peak_levels)
-                item(peak_brightness, n, n ? (std::to_wstring(n) + L" cd/m²").c_str() : L"From display");
-            view::label(Page::Hdr, L"Auto uses HDR when Windows HDR is enabled on the active display.", 376, 369,
-                        550, 52);
-
-            view::button(Page::Game, L"General", view::General, 375, 118, 143, 33);
-            view::button(Page::Game, L"Rewards", view::Rewards, 526, 118, 143, 33);
-            languages = view::field(Page::Game, L"Disc language", 110, 177);
-            camera_speed = view::field(Page::Game, L"Camera speed", 129, 222);
-            item(camera_speed, 100, L"Original");
-            item(camera_speed, 150, L"1.5×");
-            item(camera_speed, 200, L"2×");
-            texture_packs_button = view::button(Page::Game, L"Texture packs…", 123, 375, 285, 222, 38);
-            view::label(Page::Game, L"Install, enable or reorder texture packs for this installation.", 376, 338,
-                        544, 42);
-
-            exp_rate = view::field(Page::Rewards, L"EXP", 124, 177);
-            zenny_rate = view::field(Page::Rewards, L"Zenny", 125, 222);
-            fme_rate = view::field(Page::Rewards, L"Force Metal Energy", 126, 267);
-            drop_rate = view::field(Page::Rewards, L"Enemy drops", 127, 312);
-            for (HWND box : {exp_rate, zenny_rate, fme_rate, drop_rate})
-                for (int rate : reward_rates)
-                    item(box, rate, rate == 100 ? L"Original" : (std::to_wstring(rate / 100) + L"×").c_str());
-            view::label(Page::Rewards, L"Each defeated enemy gives more, up to the game's limits. "
-                        L"A drop's chance stops at 100%.", 376, 369, 550, 52);
-
-            view::label(Page::Controls,
-                        L"Bind an input or add an alternate. Choose keyboard, Xbox, PlayStation or Switch "
-                        L"prompts, adjust the stick dead zone, and invert the camera.",
-                        376, 259, 544, 62);
-            controls_button = view::button(Page::Controls, L"Edit bindings…", 108, 375, 331, 240, 44);
-            controls_hint = view::label(Page::Controls, L"", 376, 397, 543, 56);
+            show_fps = view::field(Page::Interface, L"FPS counter", 116, 177);
+            off_on(show_fps);
+            prompts = view::field(Page::Interface, L"Button prompts", 130, 219);
+            for (auto [style, name] : std::initializer_list<std::pair<int, const wchar_t*>>{
+                     {0, L"Automatic (as your controller)"}, {4, L"The game's own"}, {2, L"PlayStation"}, {3, L"Xbox"},
+                     {5, L"Nintendo Switch"}, {1, L"Keyboard"}})
+                item(prompts, style, name);
+            frame_times = view::field(Page::Interface, L"Frame-time graph", 119, 261);
+            off_on(frame_times);
+            languages = view::field(Page::Interface, L"Language", 110, 303);
+            interface_hint = view::label(Page::Interface, L"", 376, 357, 548, 35);
 
             change_folder = view::button(Page::Build, L"Choose installation folder…", 107, 375, 140, 270, 38);
             alternate_disc = view::button(Page::Build, L"Set up from disc…", 151, 653, 140, 285, 38);
@@ -750,9 +795,6 @@ LRESULT CALLBACK window_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             automatic_updates = view::checkbox(Page::Build, L"Check automatically", 105, 655, 207, 282);
             log_button = view::button(Page::Build, L"Open Log", 102, 375, 270, 270, 38);
             view::button(Page::Build, L"Setup Guide", 101, 653, 270, 285, 38);
-            display_hint = view::label(Page::Display, L"", 376, 421, 548, 35);
-            game_hint = view::label(Page::Game, L"", 376, 421, 548, 35);
-            rewards_hint = view::label(Page::Rewards, L"", 376, 421, 548, 35);
             read_graphics();
             for (auto name : {L"English", L"Français", L"Deutsch"})
                 SendMessageW(languages, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(name));
@@ -819,7 +861,7 @@ LRESULT CALLBACK window_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             }
             break;
         case WM_COMMAND:
-            if (LOWORD(wp) >= view::Home && LOWORD(wp) <= view::Rewards) {
+            if (LOWORD(wp) >= view::Home && LOWORD(wp) <= view::Build) {
                 show_page(LOWORD(wp));
                 return 0;
             }
@@ -889,11 +931,10 @@ LRESULT CALLBACK window_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                 if (LOWORD(wp) == 110)
                     write_setting(root.parent_path() / L"language.txt", std::to_string(SendMessageW(languages, CB_GETCURSEL, 0, 0)));
                 if (LOWORD(wp) == 111) SendMessageW(render_scale, CB_SETCURSEL, 0, 0);
-                if ((LOWORD(wp) >= 111 && LOWORD(wp) <= 114) || LOWORD(wp) == 117 || LOWORD(wp) == 118 ||
-                    (LOWORD(wp) >= 120 && LOWORD(wp) <= 122) || (LOWORD(wp) >= 124 && LOWORD(wp) <= 129)) save_graphics();
+                if ((LOWORD(wp) >= 111 && LOWORD(wp) <= 122) || (LOWORD(wp) >= 124 && LOWORD(wp) <= 129)) save_graphics();
+                if (LOWORD(wp) == 130 && selected(prompts) >= 0)
+                    write_prompts(controls_file(region), selected(prompts));
             }
-            if (HIWORD(wp) == BN_CLICKED && ((LOWORD(wp) >= 115 && LOWORD(wp) <= 116) || LOWORD(wp) == 119) && !child && !standalone)
-                save_graphics();
             return 0;
         case WM_APP + 1:
             if (!standalone && !install_location()) return 0;

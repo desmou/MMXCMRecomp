@@ -213,32 +213,23 @@ const wchar_t* name_of(Page which) {
     switch (which) {
     case Page::Home:
         return L"Home";
-    case Page::Display:
-    case Page::Rendering:
-    case Page::Hdr:
-        return L"Graphics";
-    case Page::Game:
-    case Page::Rewards:
-        return L"Game settings";
+    case Page::Gameplay:
+        return L"Gameplay";
     case Page::Controls:
         return L"Controls";
+    case Page::Display:
+        return L"Display";
+    case Page::Graphics:
+        return L"Graphics";
+    case Page::Interface:
+        return L"Interface";
     case Page::Build:
         return L"Build & updates";
     default:
         return L"";
     }
 }
-bool graphics_page() { return page == Page::Display || page == Page::Rendering || page == Page::Hdr; }
-bool game_page() { return page == Page::Game || page == Page::Rewards; }
-// The tab buttons above a page's settings: Display, Rendering and HDR, then General and Rewards.
-bool tab_button(int id) { return (id >= Display && id <= Hdr) || id == General || id == Rewards; }
-bool active(int id) {
-    return (id == Home && page == Page::Home) || (id == Graphics && graphics_page()) ||
-           (id == Game && game_page()) || (id == Controls && page == Page::Controls) ||
-           (id == Build && page == Page::Build) || (id == Display && page == Page::Display) ||
-           (id == Rendering && page == Page::Rendering) || (id == Hdr && page == Page::Hdr) ||
-           (id == General && page == Page::Game) || (id == Rewards && page == Page::Rewards);
-}
+bool active(int id) { return id >= Home && id <= Build && id - Home == static_cast<int>(page); }
 bool visible(const Element& e) {
     if (e.id == 1)
         return is_installed;
@@ -246,10 +237,6 @@ bool visible(const Element& e) {
         return !is_installed;
     if (e.id == 103)
         return package_only || (is_installed && !is_current);
-    if (e.id >= Display && e.id <= Hdr)
-        return graphics_page();
-    if (e.id == General || e.id == Rewards)
-        return game_page();
     return e.page == Page::All || e.page == page;
 }
 
@@ -583,7 +570,7 @@ bool draw_item(const DRAWITEMSTRUCT& d) {
     }
     const int id = d.CtlID;
     const bool primary = id == 1 || id == 106;
-    const bool nav = id >= Home && id <= Build, tab = tab_button(id), current = active(id);
+    const bool nav = id >= Home && id <= Build, current = active(id);
     const bool hover = GetPropW(d.hwndItem, L"MMXCM.Hover") != nullptr,
                pressed = (d.itemState & ODS_SELECTED) != 0;
     const bool sidebar = nav || primary || id == 103;
@@ -624,8 +611,6 @@ bool draw_item(const DRAWITEMSTRUCT& d) {
             fill(g, tint(accent), 0, 0, w, h);
             Pen edge(tint(color(current ? cyan : RGB(60, 86, 99), COLOR_WINDOWTEXT)), 1);
             g.DrawRectangle(&edge, 0.f, 0.f, w - 1, h - 1);
-            if (current && tab)
-                fill(g, tint(color(cyan, COLOR_HIGHLIGHTTEXT)), 0, h - px(3), w, px(3));
         }
     }
     std::wstring caption;

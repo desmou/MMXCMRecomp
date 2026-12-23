@@ -14,6 +14,11 @@ enum Action {
 // The keys file stores the name, so new styles go at the end.
 enum class Style { Auto, Keyboard, PlayStation, Xbox, Original, Switch };
 inline constexpr const char* style_names[] = {"Auto", "Keyboard", "PlayStation", "Xbox", "Original", "Switch"};
+// What a player reads, by the shared settings standard's Button prompts, and the order the choices are offered in.
+inline constexpr const char* style_labels[] = {"Automatic (as your controller)", "Keyboard", "PlayStation", "Xbox",
+                                               "The game's own", "Nintendo Switch"};
+inline constexpr Style style_order[] = {Style::Auto, Style::Original, Style::PlayStation, Style::Xbox, Style::Switch,
+                                        Style::Keyboard};
 using Labels = std::array<std::string, Count>;
 struct PromptRect {
     int x, y, w, h;

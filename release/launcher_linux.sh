@@ -275,14 +275,14 @@ play() {
       --downsampling=area|--downsampling=bilinear) changes+=(linear_downsample=$([ "$arg" = --downsampling=bilinear ] && echo 1 || echo 0)) ;;
       --show-fps=on|--show-fps=off) changes+=(show_fps=$([ "$arg" = --show-fps=on ] && echo 1 || echo 0)) ;;
       --frame-times=on|--frame-times=off) changes+=(frame_times=$([ "$arg" = --frame-times=on ] && echo 1 || echo 0)) ;;
-      # HDR output is Windows only; the choices are kept for a Windows copy of the same data.
+      # HDR is Windows only; the choices are kept for a Windows copy of the same data.
       --hdr=off|--hdr=auto) changes+=(hdr=$([ "$arg" = --hdr=auto ] && echo 1 || echo 0)) ;;
       --paper-white=80|--paper-white=100|--paper-white=120|--paper-white=160|--paper-white=200|--paper-white=250|--paper-white=300|--paper-white=400)
         changes+=(paper_white="${arg#--paper-white=}") ;;
       --peak-brightness=0|--peak-brightness=400|--peak-brightness=600|--peak-brightness=800|--peak-brightness=1000|--peak-brightness=1200|--peak-brightness=1500|--peak-brightness=2000|--peak-brightness=4000)
         changes+=(peak_nits="${arg#--peak-brightness=}") ;;
       --camera-speed=100|--camera-speed=150|--camera-speed=200) changes+=(camera_speed="${arg#--camera-speed=}") ;;
-      # The Rewards settings, as percentages
+      # The battle rewards (Gameplay), as percentages
       --exp-rate=100|--exp-rate=200|--exp-rate=300|--exp-rate=500|--exp-rate=1000) changes+=(exp_rate="${arg#--exp-rate=}") ;;
       --zenny-rate=100|--zenny-rate=200|--zenny-rate=300|--zenny-rate=500|--zenny-rate=1000) changes+=(zenny_rate="${arg#--zenny-rate=}") ;;
       --fme-rate=100|--fme-rate=200|--fme-rate=300|--fme-rate=500|--fme-rate=1000) changes+=(fme_rate="${arg#--fme-rate=}") ;;
@@ -294,7 +294,7 @@ play() {
       *) echo "Unsupported Play option $arg. Review your launch options (see recomplauncher.json for the choices)." >&2; exit 2 ;;
     esac
   done
-  # A resolution returns the render scale to the resolution preset, as on the settings page.
+  # An internal resolution turns the render scale off, as on the settings page.
   [ "$resolution" = 0 ] || [ "$scale" = 1 ] || changes+=(supersampling=0)
   [ ${#changes[@]} -eq 0 ] || set_graphics "${changes[@]}" || { echo "Could not save the settings to $data/graphics.cfg" >&2; exit 1; }
   # For tests: more wiiboot arguments, separated by spaces (--quit-after 30 ends the run by itself).
