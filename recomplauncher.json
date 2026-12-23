@@ -21,13 +21,13 @@
     "label": "Download build tools and build the game from your disc",
     "keeps_copy": true,
     "done": [
-      "{data}/Installations/913901c29059a474/GXRP08/ready",
-      "{data}/Installations/913901c29059a474/GXRP08/extract/sys/main.dol",
-      "{data}/Installations/913901c29059a474/GXRP08/generated/symbols.tsv",
-      "{data}/Installations/913901c29059a474/GXRP08/extract/files/data/rkrpg_1.fst",
-      "{data}/Installations/913901c29059a474/GXRP08/fonts/dsp_coef.bin",
-      "{data}/Installations/913901c29059a474/GXRP08/fonts/font_western.bin",
-      "{data}/Installations/913901c29059a474/GXRP08/fonts/font_japanese.bin"
+      "{data}/Installations/3a2aea79966a7036/GXRP08/ready",
+      "{data}/Installations/3a2aea79966a7036/GXRP08/extract/sys/main.dol",
+      "{data}/Installations/3a2aea79966a7036/GXRP08/generated/symbols.tsv",
+      "{data}/Installations/3a2aea79966a7036/GXRP08/extract/files/data/rkrpg_1.fst",
+      "{data}/Installations/3a2aea79966a7036/GXRP08/fonts/dsp_coef.bin",
+      "{data}/Installations/3a2aea79966a7036/GXRP08/fonts/font_western.bin",
+      "{data}/Installations/3a2aea79966a7036/GXRP08/fonts/font_japanese.bin"
     ]
   },
   "saves": ["{data}/Memory Cards/GXRP08.raw", "{data}/keys.txt", "{data}/graphics.cfg"],

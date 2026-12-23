@@ -261,6 +261,9 @@ struct EfbRegion { int x, y, w, h; };
 std::optional<EfbRegion> xfb_clear;
 bool native_only_frame = false;
 Clock::time_point catch_up_until;
+// When the renderer fell a whole frame behind and has stayed behind (zero while it keeps up), when the
+// catch-up began, and until when undisplayed frames draw at the native size.
+Clock::time_point behind_since, catch_up_since, reduce_until;
 uint64_t reduced_frames = 0;
 int consecutive_native_frames = 0;
 std::unordered_map<uint32_t, Tex> display_copies;
@@ -1554,27 +1557,73 @@ void draw(uint8_t prim, uint8_t vflags, const uint8_t* pieces, uint32_t npieces,
 // ---- the record -----------------------------------------------------------------------------------
 template <class T> T rd(const uint8_t*& p) { T v; std::memcpy(&v, p, sizeof v); p += sizeof v; return v; }
 
-// The EFB at its native size: the pixel at each native position's top-left
-// sample of the scaled EFB (rows from the top, as the EFB copies read it).
+// A native-size color and depth target that a scaled EFB is reduced into before the CPU reads it.
+struct NativeReadTarget {
+    GLuint fbo = 0, color = 0, depth = 0;
+    bool highlights = false;
+};
+NativeReadTarget native_read;
+
+// The EFB at its native size: the sample at the centre of each native pixel of
+// the scaled EFB (rows from the top, as the EFB copies read it). A scaled EFB is
+// reduced on the GPU first: the game waits for this read, and a whole 4K EFB with
+// its depth is about 55 MB to read back where the native one is 3 MB.
 void efb_readback() {
     resolve_efb();
-    int W = scaled_x(EFB_W), H = scaled_y(EFB_H);
-    std::vector<uint8_t> px((size_t)W * H * 4);
-    std::vector<float> dz((size_t)W * H);
+    const int W = scaled_x(EFB_W), H = scaled_y(EFB_H);
     glBindFramebuffer(GL_READ_FRAMEBUFFER, resolved_fbo);
+    if (W != EFB_W || H != EFB_H) {
+        if (native_read.fbo && native_read.highlights != has_highlights) {
+            glDeleteFramebuffers(1, &native_read.fbo);
+            glDeleteRenderbuffers(1, &native_read.color);
+            glDeleteRenderbuffers(1, &native_read.depth);
+            native_read = {};
+        }
+        if (!native_read.fbo) {
+            GLint renderbuffer = 0, draw = 0;
+            glGetIntegerv(GL_RENDERBUFFER_BINDING, &renderbuffer);
+            glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &draw);
+            // The depth format matches the EFB's: a depth blit copies between equal formats only.
+            native_read.highlights = has_highlights;
+            glGenRenderbuffers(1, &native_read.color);
+            glBindRenderbuffer(GL_RENDERBUFFER, native_read.color);
+            glRenderbufferStorageMultisample(GL_RENDERBUFFER, 0, GL_RGBA8, EFB_W, EFB_H);
+            glGenRenderbuffers(1, &native_read.depth);
+            glBindRenderbuffer(GL_RENDERBUFFER, native_read.depth);
+            glRenderbufferStorageMultisample(GL_RENDERBUFFER, 0, has_highlights ? GL_DEPTH32F_STENCIL8 : GL_DEPTH_COMPONENT32F,
+                                             EFB_W, EFB_H);
+            glGenFramebuffers(1, &native_read.fbo);
+            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, native_read.fbo);
+            glFramebufferRenderbuffer(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, native_read.color);
+            glFramebufferRenderbuffer(GL_DRAW_FRAMEBUFFER, has_highlights ? GL_DEPTH_STENCIL_ATTACHMENT : GL_DEPTH_ATTACHMENT,
+                                      GL_RENDERBUFFER, native_read.depth);
+            if (glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
+                rt_log("video: the native read-back target is incomplete");
+            glBindRenderbuffer(GL_RENDERBUFFER, (GLuint)renderbuffer);
+            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)draw);
+        }
+        GLint draw = 0;
+        glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &draw);
+        glDisable(GL_SCISSOR_TEST);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, native_read.fbo);
+        glBlitFramebuffer(0, 0, W, H, 0, 0, EFB_W, EFB_H, GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT, GL_NEAREST);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)draw);
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, native_read.fbo);
+    }
+    std::vector<uint8_t> px((size_t)EFB_W * EFB_H * 4);
+    std::vector<float> dz((size_t)EFB_W * EFB_H);
     glPixelStorei(GL_PACK_ALIGNMENT, 1);
-    glReadPixels(0, 0, W, H, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
-    glReadPixels(0, 0, W, H, GL_DEPTH_COMPONENT, GL_FLOAT, dz.data());
+    glReadPixels(0, 0, EFB_W, EFB_H, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
+    glReadPixels(0, 0, EFB_W, EFB_H, GL_DEPTH_COMPONENT, GL_FLOAT, dz.data());
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, resolved_fbo);
     std::lock_guard<std::mutex> lk(rb_mx);
     rb_argb->resize((size_t)EFB_W * EFB_H);
     rb_z->resize((size_t)EFB_W * EFB_H);
-    for (int y = 0; y < EFB_H; ++y)
-        for (int x = 0; x < EFB_W; ++x) {
-            size_t s = (size_t)scaled_y(y) * W + scaled_x(x), d = (size_t)y * EFB_W + x;
-            const uint8_t* c = &px[s * 4];
-            (*rb_argb)[d] = (uint32_t)c[3] << 24 | (uint32_t)c[0] << 16 | (uint32_t)c[1] << 8 | c[2];
-            (*rb_z)[d] = (uint32_t)(std::clamp(dz[s], 0.0f, 1.0f) * 16777215.0f);
-        }
+    for (size_t d = 0; d < (size_t)EFB_W * EFB_H; ++d) {
+        const uint8_t* c = &px[d * 4];
+        (*rb_argb)[d] = (uint32_t)c[3] << 24 | (uint32_t)c[0] << 16 | (uint32_t)c[1] << 8 | c[2];
+        (*rb_z)[d] = (uint32_t)(std::clamp(dz[d], 0.0f, 1.0f) * 16777215.0f);
+    }
     rb_ready = true;
     rb_cv.notify_all();
 }
@@ -1681,11 +1730,24 @@ void choose_real_frame() {
         behind = q_frames > 1;
     }
     if (resumed_frames > 0) { --resumed_frames; behind = false; }
-    if (behind) catch_up_until = now + std::chrono::milliseconds(expensive ? 500 : 100);
+    // A frame found late once is a hiccup, such as a swap that returned late, and the queue drains
+    // by itself: reducing the picture for it shows as a stutter of its own. Only lateness that lasts
+    // 100 ms is a renderer that cannot keep up.
+    constexpr auto lasting = std::chrono::milliseconds(100);
+    if (!behind) behind_since = {};
+    else if (behind_since == Clock::time_point{}) behind_since = now;
+    if (behind && now - behind_since >= lasting) {
+        if (now >= catch_up_until) catch_up_since = now;
+        catch_up_until = now + std::chrono::milliseconds(expensive ? 500 : 100);
+    }
     const bool catching_up = now < catch_up_until;
     if (catching_up && (recording_valid || display_scene.complete)) reset_scenes();
     if (!expensive) return;
-    use_native_target(catching_up && (!native_only_frame || (behind && consecutive_native_frames < 2)));
+    // The pictures made in between go first. Undisplayed frames drop to the native size only when the
+    // renderer stays behind for another 100 ms without them, or makes none.
+    if (catching_up && behind && (!extra_rate() || now - std::max(behind_since, catch_up_since) >= lasting))
+        reduce_until = catch_up_until;
+    use_native_target(now < reduce_until && (!native_only_frame || (behind && consecutive_native_frames < 2)));
     consecutive_native_frames = native_only_frame ? consecutive_native_frames + 1 : 0;
     reduced_frames += native_only_frame;
 }
@@ -2021,7 +2083,7 @@ void update_graphics() {
             (old.rate && !requested_graphics)) {
             reset_scenes();
             alternate_efb.release();
-            catch_up_until = {};
+            catch_up_until = behind_since = reduce_until = {};
         }
         graphics.active = wanted;
         picture_aspect = screen_aspect(wanted);
